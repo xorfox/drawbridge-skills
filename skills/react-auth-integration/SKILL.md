@@ -1,5 +1,5 @@
 ---
-name: react-integration
+name: react-auth-integration
 description: Add Drawbridge login (OIDC) to a React single-page app built with Vite. Covers wiring react-oidc-context with a public PKCE client, env configuration, sign-in/sign-out, and verifying the flow end to end. Use when a React app needs to authenticate users against a Drawbridge realm. Requires an issuer URL and client ID from a registered OIDC app (see the drawbridge-register-client skill).
 ---
 
