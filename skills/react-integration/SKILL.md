@@ -157,6 +157,21 @@ Useful state on `auth.user`: `profile` (ID-token claims — email, name, groups)
 
 If the user reports a failure at the login redirect, walk the troubleshooting table below before changing any code — the cause is almost always configuration, not the wiring.
 
+## Getting users into the realm
+
+By default only the realm admin has an account. Ask the user how other people should get in:
+
+1. **Open self-registration with email verification** (the sensible default — the login page gets a Register link, signups must click a link in their email)
+2. **Open self-registration, no verification** (anyone can sign up with any address)
+3. **Invite-only** (accounts are created by the realm admin; nothing to configure)
+
+Then make it so, using the Drawbridge MCP server if it is connected:
+
+- Call **`getRealmEmailConfig`** with the realm name first. It returns the registration toggles plus SMTP state.
+- For option 1 or password reset, SMTP must be configured and verified. If the response shows SMTP is not configured, surface the `setupUrl` it returns **to the user** — the agent cannot set SMTP credentials; this is a deliberate security boundary. The user configures and tests SMTP in their browser, then call `getRealmEmailConfig` again to confirm `smtpConfigured` is true before going further.
+- Call **`setUserRegistration`** with only the toggles being changed: `registrationEnabled` (the Register link), `emailVerificationEnabled` (requires registration **and** verified SMTP), `passwordResetEnabled` (requires verified SMTP). Disabling registration force-disables email verification. Errors come back as actionable sentences — read them to the user rather than guessing.
+- If no MCP server is connected, or the tools are unavailable, the user sets the same toggles in the Drawbridge dashboard (realm → email/registration settings).
+
 ## Going to production
 
 Add the production callback (e.g. `https://app.example.com`) to the client's redirect URIs — via the **drawbridge-register-client** skill, the Drawbridge dashboard (realm → Registered apps), or `updateOidcClient` if you have the Drawbridge MCP server. The client ID does not change; make the URIs environment-driven in `auth.ts` (e.g. `${window.location.origin}`) so one build serves both environments.
