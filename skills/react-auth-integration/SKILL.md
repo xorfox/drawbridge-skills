@@ -13,9 +13,11 @@ Tested stack: Vite + React 19 + `react-oidc-context` 3.x + `oidc-client-ts` 3.x.
 
 You need three strings from an already-registered Drawbridge OIDC app:
 
-1. **Issuer URL** — looks like `https://sso.<host>/realms/<realm-name>`
+1. **Issuer URL** — looks like `https://sso.drawbridge.xorfox.sh/realms/<realm-name>`
 2. **Client ID**
 3. **The registered redirect URIs** for that client
+
+Copy the issuer URL verbatim from the realm overview page rather than composing it.
 
 If the realm has no registered app yet, use the **drawbridge-register-client** skill first (framework-agnostic), or the user can register one in the Drawbridge dashboard (realm → Registered apps). The redirect URIs are exact-match: `http://localhost:5173` works for local development (loopback http is allowed), everything else must be `https`.
 
@@ -37,7 +39,7 @@ npm install oidc-client-ts react-oidc-context
 `.env.local` (git-ignored by Vite convention):
 
 ```
-VITE_OIDC_ISSUER=https://sso.example.com/realms/my-realm
+VITE_OIDC_ISSUER=https://sso.drawbridge.xorfox.sh/realms/<realm-name>
 VITE_OIDC_CLIENT_ID=app-my-app
 ```
 
@@ -192,7 +194,7 @@ React Native is out of scope: it has no browser redirect flow and uses OS-level 
 | --- | --- |
 | Redirected to login, then an "invalid redirect uri" error | `redirect_uri` in `auth.ts` does not exactly match a registered URI. Compare scheme/host/port/path character by character. |
 | Loop after login — back at the app still signed out | The callback route isn't the same page that mounted the `AuthProvider` (custom routing setup). Ensure the app renders the provider at the redirect URI. |
-| `authority` metadata fetch fails | Issuer URL wrong. It ends with the realm name and has no trailing slash: `https://sso.example.com/realms/my-realm`. Test it: append `/.well-known/openid-configuration` and expect JSON. |
+| `authority` metadata fetch fails | Issuer URL wrong. It ends with the realm name and has no trailing slash: `https://sso.drawbridge.xorfox.sh/realms/<realm-name>`. Test it: append `/.well-known/openid-configuration` and expect JSON. |
 | Claims like groups missing from the profile | Depends on the realm's client configuration/mappers. The `openid profile email` scope always yields sub, email, name basics. |
 | Works in one browser, silent-renew fails in another | Third-party cookie blocking — inherent to iframe-based silent renewal; prefer full-page redirect login or refresh tokens if the realm allows them. |
 
