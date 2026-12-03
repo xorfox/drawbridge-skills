@@ -1,5 +1,5 @@
 ---
-name: angular-auth-integration
+name: angular-spa-auth-integration
 description: Add Drawbridge login (OIDC) to an Angular single-page app. Covers wiring angular-auth-oidc-client with a public PKCE client, environment configuration, safe startup callback handling, sign-in/sign-out, and verifying the flow end to end. Use when an Angular app needs to authenticate users against a Drawbridge realm. Requires an issuer URL and client ID from a registered OIDC app.
 ---
 
