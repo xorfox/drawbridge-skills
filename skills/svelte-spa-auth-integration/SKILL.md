@@ -60,7 +60,7 @@ The build now emits a static site; every route renders in the browser.
 
 ## Step 2 — Environment configuration
 
-Browser-visible values live in `.env` (if the project is a git repo, make sure `.env` is ignored; committing a `.env.example` with empty values is good practice either way). The `VITE_` prefix is Vite's convention for variables exposed to client code — everything else stays server-side and never reaches this app's bundle (this app has no server side):
+Browser-visible values live in `.env`, and it must be ignored — verify `.gitignore` covers it and create a `.gitignore` with a `.env` entry if the project has none. Committing a `.env.example` with empty values is good practice either way. The `VITE_` prefix is Vite's convention for variables exposed to client code — everything else stays server-side and never reaches this app's bundle (this app has no server side):
 
 ```
 VITE_OIDC_ISSUER=https://sso.drawbridge.xorfox.sh/realms/<realm-name>

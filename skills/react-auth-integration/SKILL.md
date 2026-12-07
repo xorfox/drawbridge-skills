@@ -19,7 +19,7 @@ You need three strings from an already-registered Drawbridge OIDC app:
 
 Copy the issuer URL verbatim from the realm overview page rather than composing it.
 
-If the Drawbridge MCP server is connected, everything can be done without the dashboard: **`listRealms`** returns each realm's `realmIssuerURL` (that is the issuer URL — copy it verbatim), and registering with **`registerOidcClient`** (public is the default client type — no `clientType` argument needed) returns `issuerUrl` and `keycloakClientId` directly in the response. Otherwise the user registers an app in the Drawbridge dashboard (realm → Registered apps) and hands you the strings. The redirect URIs are exact-match: `http://localhost:5173` works for local development (loopback http is allowed), everything else must be `https`.
+If the Drawbridge MCP server is connected, everything can be done without the dashboard: **`listRealms`** returns each realm's `realmIssuerURL` (that is the issuer URL — copy it verbatim; if more than one realm comes back, ask the user which one this app serves rather than guessing on a write action), and registering with **`registerOidcClient`** (public is the default client type — no `clientType` argument needed) returns `issuerUrl` and `keycloakClientId` directly in the response. Otherwise the user registers an app in the Drawbridge dashboard (realm → Registered apps) and hands you the strings. The redirect URIs are exact-match: `http://localhost:5173` works for local development (loopback http is allowed), everything else must be `https`.
 
 ## Collect these inputs
 
@@ -36,7 +36,7 @@ npm install oidc-client-ts react-oidc-context
 
 ## Step 2 — Environment variables
 
-`.env.local` (git-ignored by Vite convention):
+`.env.local` (verify `.gitignore` covers it and create a `.gitignore` with a `.env.local` entry if the project has none):
 
 ```
 VITE_OIDC_ISSUER=https://sso.drawbridge.xorfox.sh/realms/<realm-name>

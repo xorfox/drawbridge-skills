@@ -16,7 +16,7 @@ You need the app's dev origin (default `http://localhost:4200` — the Angular d
 1. **`<origin>/api/auth/callback`** — the login landing: the server consumes `?code&state` here. A dedicated path keeps authorization codes out of page URLs, browser history, and client-side routing.
 2. **`<origin>`** — the post-logout landing: where the browser returns after the realm's SSO session ends. **No trailing slash, no path.**
 
-Register via the **`registerOidcClient`** Drawbridge MCP tool with `clientType: "CONFIDENTIAL"` and both URIs, or the user does it in the Drawbridge dashboard (realm → Registered apps → Add app → Confidential). With the MCP server connected, **`listRealms`** returns each realm's `realmIssuerURL` — that is the issuer URL, and the `registerOidcClient` response also carries `issuerUrl` and `keycloakClientId` directly. The response carries the **one-time client secret** — it is never shown again, so capture it now and put it straight into the server's environment (Step 2). If it is lost, rotate it later with `rotateOidcClientSecret` (or the key icon on the app's row).
+Register via the **`registerOidcClient`** Drawbridge MCP tool with `clientType: "CONFIDENTIAL"` and both URIs, or the user does it in the Drawbridge dashboard (realm → Registered apps → Add app → Confidential). With the MCP server connected, **`listRealms`** returns each realm's `realmIssuerURL` — that is the issuer URL, and the `registerOidcClient` response also carries `issuerUrl` and `keycloakClientId` directly. (If `listRealms` returns more than one realm, ask the user which one this app serves rather than guessing on a write action.) The response carries the **one-time client secret** — it is never shown again, so capture it now and put it straight into the server's environment (Step 2). If it is lost, rotate it later with `rotateOidcClientSecret` (or the key icon on the app's row).
 
 Trailing slashes matter everywhere: `http://localhost:4200/` is rejected where `http://localhost:4200` is expected. Register and send exact strings.
 
@@ -41,7 +41,7 @@ npm install -D @types/cookie-session
 
 The secret lives in `.env`, read by `src/server.ts` at boot. It never appears in `src/environments/`, `angular.json`, or anything the build ships to the browser.
 
-`.env` (git-ignore it; commit a `.env.example` with empty values):
+`.env` (verify `.gitignore` covers it and create one with a `.env` entry if the project has none; commit a `.env.example` with empty values):
 
 ```
 OIDC_ISSUER=https://sso.drawbridge.xorfox.sh/realms/<realm-name>
@@ -260,8 +260,9 @@ Login and logout are plain links to the server routes — no client-side OIDC st
 
 1. `ng build` passes. If it fails inside "extracting routes", something in `src/server.ts` runs at import time (top-level discovery, `process.exit`) — make it lazy (Step 3).
 2. The built server boots and `/` returns 200; `/api/me` returns 401. Any free port works for this smoke test (`PORT=4100 node dist/<app>/server/server.mjs`) — the port only matters for login (item 4).
-3. Probe the issuer from Node: `node -e "fetch('<issuer URL>/.well-known/openid-configuration').then(r => console.log(r.status))"` and expect 200 — this proves both that the issuer resolves and that Node trusts its certificate. Only if it fails with a certificate error (common for local `*.localhost` issuers whose CA lives in a browser or system store Node does not consult — whether it does depends on Node version and platform): export `NODE_EXTRA_CA_CERTS=$(mkcert -CAROOT)/rootCA.pem` before starting the server. Browser trust alone is not enough; the token exchange happens in Node.
-4. The login round-trip only works when the server is actually serving on the port `APP_URL` names, and that origin is registered. `ng serve` on 4200 with `APP_URL=http://localhost:4200` is the aligned default; a server on any other port redirects the browser to the `APP_URL` origin mid-login, which fails confusingly.
+3. Boot **with** credentials in `.env` and verify the happy path headlessly: `/api/auth/login` returns a **302 whose `Location` header** points at the issuer and carries the right `client_id`, `redirect_uri`, and `code_challenge_method=S256`. This catches a typo'd `.env` or a mis-registered client before the user ever opens a browser. (Without credentials, the same route 500s with the actionable missing-config message.)
+4. Probe the issuer from Node: `node -e "fetch('<issuer URL>/.well-known/openid-configuration').then(r => console.log(r.status))"` and expect 200 — this proves both that the issuer resolves and that Node trusts its certificate. Only if it fails with a certificate error (common for local `*.localhost` issuers whose CA lives in a browser or system store Node does not consult — whether it does depends on Node version and platform): export `NODE_EXTRA_CA_CERTS=$(mkcert -CAROOT)/rootCA.pem` before starting the server. Browser trust alone is not enough; the token exchange happens in Node.
+5. The login round-trip only works when the server is actually serving on the port `APP_URL` names, and that origin is registered. `ng serve` on 4200 with `APP_URL=http://localhost:4200` is the aligned default; a server on any other port redirects the browser to the `APP_URL` origin mid-login, which fails confusingly.
 
 **Then hand this checklist to the user** — the login round-trip needs their browser:
 

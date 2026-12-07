@@ -20,7 +20,7 @@ You need the app's dev origin (default `http://localhost:3000` — the Next dev 
 1. **`<origin>/api/auth/callback/keycloak`** — Auth.js's login callback. The `keycloak` suffix is the provider id from Step 3; it is part of the URI, exact.
 2. **`<origin>`** — the post-logout landing (Step 5 sends `post_logout_redirect_uri` here). **No trailing slash, no path.**
 
-Register via the **`registerOidcClient`** Drawbridge MCP tool with `clientType: "CONFIDENTIAL"` and both URIs, or the user does it in the Drawbridge dashboard (realm → Registered apps → Add app → Confidential). With the MCP server connected, **`listRealms`** returns each realm's `realmIssuerURL` — that is the issuer URL, and the `registerOidcClient` response also carries `issuerUrl` and `keycloakClientId` directly. The response carries the **one-time client secret** — never shown again, so capture it now and put it straight into `.env.local`. If it is lost, rotate it later with `rotateOidcClientSecret` (or the key icon on the app's row).
+Register via the **`registerOidcClient`** Drawbridge MCP tool with `clientType: "CONFIDENTIAL"` and both URIs, or the user does it in the Drawbridge dashboard (realm → Registered apps → Add app → Confidential). With the MCP server connected, **`listRealms`** returns each realm's `realmIssuerURL` — that is the issuer URL, and the `registerOidcClient` response also carries `issuerUrl` and `keycloakClientId` directly. (If `listRealms` returns more than one realm, ask the user which one this app serves rather than guessing on a write action.) The response carries the **one-time client secret** — never shown again, so capture it now and put it straight into `.env.local`. If it is lost, rotate it later with `rotateOidcClientSecret` (or the key icon on the app's row).
 
 Trailing slashes matter everywhere: `http://localhost:3000/` is rejected where `http://localhost:3000` is expected. Register and send exact strings.
 
@@ -44,7 +44,7 @@ npm install next-auth@beta
 
 ## Step 2 — Environment configuration (server-side only)
 
-Next.js loads `.env.local` automatically and its `.gitignore` already excludes it. Commit a `.env.example` with empty values instead:
+Next.js loads `.env.local` automatically. Verify `.gitignore` covers it (scaffolded projects include it; create a `.gitignore` with a `.env.local` entry if the project has none). Commit a `.env.example` with empty values instead:
 
 ```
 AUTH_KEYCLOAK_ISSUER=https://sso.drawbridge.xorfox.sh/realms/<realm-name>
