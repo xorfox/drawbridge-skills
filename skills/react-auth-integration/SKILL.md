@@ -1,6 +1,6 @@
 ---
 name: react-auth-integration
-description: Add Drawbridge login (OIDC) to a React single-page app built with Vite. Covers wiring react-oidc-context with a public PKCE client, env configuration, sign-in/sign-out, and verifying the flow end to end. Use when a React app needs to authenticate users against a Drawbridge realm. Requires an issuer URL and client ID from a registered OIDC app (see the drawbridge-register-client skill).
+description: Add Drawbridge login (OIDC) to a React single-page app built with Vite. Covers wiring react-oidc-context with a public PKCE client, env configuration, sign-in/sign-out, and verifying the flow end to end. Use when a React app needs to authenticate users against a Drawbridge realm. Requires an issuer URL and client ID from a registered OIDC app.
 ---
 
 # Drawbridge authentication for a React SPA (Vite)
@@ -19,7 +19,7 @@ You need three strings from an already-registered Drawbridge OIDC app:
 
 Copy the issuer URL verbatim from the realm overview page rather than composing it.
 
-If the realm has no registered app yet, use the **drawbridge-register-client** skill first (framework-agnostic), or the user can register one in the Drawbridge dashboard (realm → Registered apps). The redirect URIs are exact-match: `http://localhost:5173` works for local development (loopback http is allowed), everything else must be `https`.
+If the Drawbridge MCP server is connected, everything can be done without the dashboard: **`listRealms`** returns each realm's `realmIssuerURL` (that is the issuer URL — copy it verbatim), and registering with **`registerOidcClient`** (public is the default client type — no `clientType` argument needed) returns `issuerUrl` and `keycloakClientId` directly in the response. Otherwise the user registers an app in the Drawbridge dashboard (realm → Registered apps) and hands you the strings. The redirect URIs are exact-match: `http://localhost:5173` works for local development (loopback http is allowed), everything else must be `https`.
 
 ## Collect these inputs
 
@@ -176,7 +176,7 @@ Then make it so, using the Drawbridge MCP server if it is connected:
 
 ## Going to production
 
-Add the production callback (e.g. `https://app.example.com`) to the client's redirect URIs — via the **drawbridge-register-client** skill, the Drawbridge dashboard (realm → Registered apps), or `updateOidcClient` if you have the Drawbridge MCP server. The client ID does not change; make the URIs environment-driven in `auth.ts` (e.g. `${window.location.origin}`) so one build serves both environments.
+Add the production callback (e.g. `https://app.example.com`) to the client's redirect URIs — via `updateOidcClient` if you have the Drawbridge MCP server, or the Drawbridge dashboard (realm → Registered apps). The client ID does not change; make the URIs environment-driven in `auth.ts` (e.g. `${window.location.origin}`) so one build serves both environments.
 
 ## Adapting to another bundler (CRA, webpack, Parcel)
 
@@ -200,6 +200,6 @@ React Native is out of scope: it has no browser redirect flow and uses OS-level 
 
 ## Out of scope
 
-- Registering the OIDC client itself — see the **drawbridge-register-client** skill.
+- Registering the OIDC client itself — use `registerOidcClient` (MCP) or the Drawbridge dashboard.
 - Next.js / SSR frameworks, SAML.
 - Backend token validation — the access token your app receives is a JWT your API can verify against the issuer's JWKS endpoint.

@@ -16,7 +16,7 @@ You need the app's dev origin (default `http://localhost:4200` — the Angular d
 1. **`<origin>/api/auth/callback`** — the login landing: the server consumes `?code&state` here. A dedicated path keeps authorization codes out of page URLs, browser history, and client-side routing.
 2. **`<origin>`** — the post-logout landing: where the browser returns after the realm's SSO session ends. **No trailing slash, no path.**
 
-Register via the **`registerOidcClient`** Drawbridge MCP tool with `clientType: "CONFIDENTIAL"` and both URIs, or the user does it in the Drawbridge dashboard (realm → Registered apps → Add app → Confidential). The response carries the **one-time client secret** — it is never shown again, so capture it now and put it straight into the server's environment (Step 2). If it is lost, rotate it later with `rotateOidcClientSecret` (or the key icon on the app's row).
+Register via the **`registerOidcClient`** Drawbridge MCP tool with `clientType: "CONFIDENTIAL"` and both URIs, or the user does it in the Drawbridge dashboard (realm → Registered apps → Add app → Confidential). With the MCP server connected, **`listRealms`** returns each realm's `realmIssuerURL` — that is the issuer URL, and the `registerOidcClient` response also carries `issuerUrl` and `keycloakClientId` directly. The response carries the **one-time client secret** — it is never shown again, so capture it now and put it straight into the server's environment (Step 2). If it is lost, rotate it later with `rotateOidcClientSecret` (or the key icon on the app's row).
 
 Trailing slashes matter everywhere: `http://localhost:4200/` is rejected where `http://localhost:4200` is expected. Register and send exact strings.
 
