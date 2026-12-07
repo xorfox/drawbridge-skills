@@ -19,7 +19,7 @@ You need three strings from an already-registered Drawbridge OIDC app:
 
 Copy the issuer URL verbatim from the realm overview page rather than composing it.
 
-If the Drawbridge MCP server is not connected, consider having the user connect it — several steps of this skill (registering the client, enabling user self-registration) can then be done for the user instead of by hand. If the realm has no registered app yet, register one via the **`registerOidcClient`** MCP tool, or the user can do it themselves in the Drawbridge dashboard (realm → Registered apps). The redirect URIs are exact-match: `http://localhost:4200` works for local development (loopback http is allowed), everything else must be `https`.
+If the Drawbridge MCP server is connected, registration and discovery can be done without the dashboard: **`listRealms`** returns each realm's `realmIssuerURL` (that is the issuer URL — copy it verbatim), and registering with **`registerOidcClient`** (public is the default client type — no `clientType` argument needed) returns `issuerUrl` and `keycloakClientId` directly in the response. Otherwise the user can register an app themselves in the Drawbridge dashboard (realm → Registered apps). The redirect URIs are exact-match: `http://localhost:4200` works for local development (loopback http is allowed), everything else must be `https`.
 
 ## Collect these inputs
 
