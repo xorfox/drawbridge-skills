@@ -1,6 +1,9 @@
 ---
 name: angular-ssr-auth-integration
 description: Add Drawbridge login (OIDC) to an Angular server-side rendered app using a confidential client and a backend-for-frontend exchange. Covers registering the client with two redirect URIs, server-side code+PKCE+secret exchange in the Express server, session cookies, environment handling, and verifying the flow end to end. Use when an Angular SSR (@angular/ssr) app needs to authenticate users against a Drawbridge realm. Requires an issuer URL, client ID, and one-time client secret from a registered confidential OIDC app.
+metadata:
+  "@angular/core": "^22"
+  openid-client: "^6"
 ---
 
 # Drawbridge authentication for an Angular SSR app

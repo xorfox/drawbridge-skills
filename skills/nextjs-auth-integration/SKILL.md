@@ -1,6 +1,9 @@
 ---
 name: nextjs-auth-integration
 description: Add Drawbridge login (OIDC) to a Next.js App Router app using a confidential client with Auth.js. Covers registering the client with two redirect URIs, the Keycloak provider configuration, environment variables, the federated logout route, and verifying the flow end to end. Use when a Next.js app needs to authenticate users against a Drawbridge realm. Requires an issuer URL, client ID, and one-time client secret from a registered confidential OIDC app.
+metadata:
+  next: "^16"
+  next-auth: "^5.0.0-beta.32"
 ---
 
 # Drawbridge authentication for a Next.js app

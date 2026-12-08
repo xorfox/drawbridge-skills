@@ -1,6 +1,9 @@
 ---
 name: svelte-ssr-auth-integration
 description: Add Drawbridge login (OIDC) to a server-rendered SvelteKit app using a confidential client and a hand-rolled backend-for-frontend. Covers registering the client with two redirect URIs, the auth endpoints (+server.ts routes), the signed session cookie, environment declaration, and verifying the flow end to end. Use when a server-rendered SvelteKit app needs to authenticate users against a Drawbridge realm. Requires an issuer URL, client ID, and one-time client secret from a registered confidential OIDC app.
+metadata:
+  "@sveltejs/kit": "^3"
+  openid-client: "^6"
 ---
 
 # Drawbridge authentication for a SvelteKit SSR app

@@ -1,6 +1,10 @@
 ---
 name: svelte-spa-auth-integration
 description: Add Drawbridge login (OIDC) to a Svelte single-page app running in SvelteKit SPA mode. Covers registering the public client, adapter-static SPA configuration, wiring oidc-client-ts with Svelte 5 runes, startup callback handling, sign-in/sign-out, and verifying the flow end to end. Use when a Svelte/SvelteKit client-rendered app needs to authenticate users against a Drawbridge realm. Requires an issuer URL and client ID from a registered public OIDC app.
+metadata:
+  "@sveltejs/kit": "^3"
+  svelte: "^5"
+  oidc-client-ts: "^3"
 ---
 
 # Drawbridge authentication for a Svelte SPA
