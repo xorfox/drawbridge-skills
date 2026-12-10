@@ -206,4 +206,4 @@ React Native is out of scope: it has no browser redirect flow and uses OS-level 
 
 - Registering the OIDC client itself — use `registerOidcClient` (MCP) or the Drawbridge dashboard.
 - Next.js / SSR frameworks, SAML.
-- Backend token validation — the access token your app receives is a JWT your API can verify against the issuer's JWKS endpoint.
+- Backend token validation — the access token your app receives is a JWT your API must verify on every request. See the **api-token-validation** skill.

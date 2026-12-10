@@ -367,4 +367,4 @@ If the secret ever needs rotating: `rotateOidcClientSecret` from an interactive 
 - Client-rendered Svelte/SvelteKit SPAs — use `svelte-spa-auth-integration` (public client, PKCE, no secret).
 - Registering the OIDC client itself beyond the two-URI call shown above — `registerOidcClient` (MCP) or the dashboard.
 - SAML.
-- Backend token validation — the access token the server holds is a JWT your API can verify against the issuer's JWKS endpoint.
+- Backend token validation — the access token the server holds is a JWT your API must verify on every request. See the **api-token-validation** skill.

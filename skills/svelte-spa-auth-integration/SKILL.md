@@ -213,4 +213,4 @@ The build output is static files — deploy anywhere they are served. If the app
 - Server-rendered SvelteKit apps (confidential clients) — a different registration and a different shape.
 - Registering the OIDC client itself — use `registerOidcClient` (MCP) or the Drawbridge dashboard.
 - SAML.
-- Backend token validation — the access token your app receives is a JWT your API can verify against the issuer's JWKS endpoint.
+- Backend token validation — the access token your app receives is a JWT your API must verify on every request. See the **api-token-validation** skill.
