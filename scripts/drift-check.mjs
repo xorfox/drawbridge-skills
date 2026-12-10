@@ -11,6 +11,9 @@
 // asks npm for the newest published version of each package and reports any package whose
 // newest major is outside that range.
 //
+// A skill that describes a protocol rather than a library tracks no packages: give it a
+// SKILL_CONFIG entry with `versionless: true` and it declares no ranges.
+//
 //   node scripts/drift-check.mjs --dry-run      report only
 //   node scripts/drift-check.mjs --open-issues  also open/close GitHub issues (needs `gh`)
 //
@@ -50,6 +53,11 @@ const SKILL_CONFIG = {
 	'svelte-ssr-auth-integration': {
 		command:
 			'npx sv@latest create drift-check-svelte-ssr --template minimal --types ts --no-add-ons --install npm && cd drift-check-svelte-ssr'
+	},
+	// `versionless: true` opts a skill out: it has no `command` (nothing to scaffold) and
+	// declares no ranges, so nothing is compared and no issue can name it.
+	'api-token-validation': {
+		versionless: true
 	}
 };
 
@@ -80,13 +88,20 @@ function readSkills(skillsDir) {
 	return names.map((name) => {
 		const path = join(skillsDir, name, 'SKILL.md');
 		const ranges = readDeclaredRanges(path);
-		if (Object.keys(ranges).length === 0) {
-			throw new Error(
-				`${path} declares no supported versions. Add them to the frontmatter, e.g.\n\nmetadata:\n  next: "^16"\n`
-			);
-		}
-		if (!SKILL_CONFIG[name]) {
+		const config = SKILL_CONFIG[name];
+		if (!config) {
 			throw new Error(`${path} has no entry in SKILL_CONFIG in scripts/drift-check.mjs`);
+		}
+		if (Object.keys(ranges).length === 0) {
+			if (!config.versionless) {
+				throw new Error(
+					`${path} declares no supported versions. Add them to the frontmatter, e.g.\n\nmetadata:\n  next: "^16"\n\nor, for a skill that tracks no packages, set \`versionless: true\` on its SKILL_CONFIG entry.`
+				);
+			}
+		} else if (!config.command) {
+			throw new Error(
+				`${path} declares supported versions but its SKILL_CONFIG entry has no \`command\` to re-verify with`
+			);
 		}
 		return { name, path, ranges };
 	});
@@ -285,7 +300,8 @@ function evaluate(skills, registry) {
 	}
 
 	const unusedConfig = Object.keys(SKILL_CONFIG).filter((name) => !skills.some((skill) => skill.name === name));
-	return { rows, drifts, errors, unusedConfig };
+	const versionless = skills.filter((skill) => Object.keys(skill.ranges).length === 0).map((skill) => skill.name);
+	return { rows, drifts, errors, unusedConfig, versionless };
 }
 
 /**
@@ -303,13 +319,16 @@ function newestCandidates(npmPackage, includePrereleases) {
 // Reporting
 // ---------------------------------------------------------------------------
 
-function report({ rows, drifts, errors, unusedConfig }) {
+function report({ rows, drifts, errors, unusedConfig, versionless = [] }) {
 	console.log(`Checked ${rows.length} declared package ranges across ${unique(rows.map((row) => row.skill)).length} skills.`);
 	for (const row of rows.filter((row) => row.status === 'drift')) {
 		console.log(`DRIFT  ${row.package} ${format(row.newest)} is out; ${row.skill} declares ${row.range}`);
 	}
 	for (const row of rows.filter((row) => row.status !== 'drift')) {
 		console.log(`ok     ${row.skill} → ${row.package} ${row.range} (newest ${format(row.newest)})`);
+	}
+	if (versionless.length > 0) {
+		console.log(`note   tracks no packages (versionless): ${versionless.join(', ')}`);
 	}
 	if (unusedConfig.length > 0) {
 		console.log(`note   SKILL_CONFIG also lists skills not on this branch: ${unusedConfig.join(', ')}`);
@@ -329,6 +348,7 @@ function report({ rows, drifts, errors, unusedConfig }) {
 				(row) => `| ${row.skill} | \`${row.package}\` | \`${row.range}\` | ${format(row.newest)} | ${row.status === 'drift' ? '⚠️ drift' : '✅'} |`
 			),
 			'',
+			...(versionless.length ? [`Tracks no packages: ${versionless.map((name) => `\`${name}\``).join(', ')}`, ''] : []),
 			...errors.map((error) => `- ❗ ${error}`),
 			''
 		].join('\n');
