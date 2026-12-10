@@ -238,4 +238,4 @@ Add the production callback (e.g. `https://app.example.com`) to the client's red
 - Registering the OIDC client itself — use `registerOidcClient` (MCP) or the Drawbridge dashboard.
 - Angular SSR / `@angular/ssr` — this skill covers client-rendered SPAs only; server-side rendering changes where the OIDC session and checkAuth run.
 - SAML.
-- Backend token validation — the access token your app receives is a JWT your API can verify against the issuer's JWKS endpoint.
+- Backend token validation — the access token your app receives is a JWT your API must verify on every request. See the **api-token-validation** skill.
