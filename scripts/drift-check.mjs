@@ -58,6 +58,10 @@ const SKILL_CONFIG = {
 	// declares no ranges, so nothing is compared and no issue can name it.
 	'api-token-validation': {
 		versionless: true
+	},
+	// Built on Apple's frameworks only: nothing is installed from npm.
+	'swift-auth-integration': {
+		versionless: true
 	}
 };
 
