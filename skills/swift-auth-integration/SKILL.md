@@ -35,7 +35,59 @@ If the Drawbridge MCP server is connected, everything can be done without the da
 
 The sign-in window shares the user's browser session by default. Change that only if the user says the app's sign-in must stay separate from the browser; the "Shared or private browser session" section below says how.
 
+## No project yet
+
+If the app already has an Xcode project, skip to Step 1.
+
+Apple ships no command for creating one, so use XcodeGen: `brew install xcodegen`. Create a `Sources` folder beside this `project.yml`, then run `xcodegen generate` in that folder to produce the Xcode project:
+
+```yaml
+name: MyApp
+options:
+  deploymentTarget:
+    iOS: "16.0"
+    macOS: "13.0"
+targets:
+  MyApp:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    info:
+      path: iOS/Info.plist
+      properties:
+        CFBundleDisplayName: MyApp
+        UILaunchScreen: {}
+        CFBundleURLTypes:
+          - CFBundleURLName: com.example.myapp
+            CFBundleURLSchemes: [com.example.myapp]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.myapp
+        SWIFT_VERSION: "5.0"
+  MyAppMac:
+    type: application
+    platform: macOS
+    sources: [Sources]
+    info:
+      path: macOS/Info.plist
+      properties:
+        CFBundleDisplayName: MyApp
+        CFBundleURLTypes:
+          - CFBundleURLName: com.example.myapp
+            CFBundleURLSchemes: [com.example.myapp]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.myapp
+        SWIFT_VERSION: "5.0"
+        ENABLE_APP_SANDBOX: YES
+        ENABLE_OUTGOING_NETWORK_CONNECTIONS: YES
+```
+
+Replace `MyApp` with the app's name and `com.example.myapp` with the scheme from "Before you start", everywhere it appears. If the app ships on one platform only, delete the other target and its `deploymentTarget` line. The project already declares the URL scheme and, on macOS, the sandbox settings, so Step 1 is done.
+
 ## Step 1 — Target settings
+
+Skip this step if you created the project from the `project.yml` above.
 
 **Declare the redirect scheme, on every target.** The scheme is the text before the first colon of the redirect URI. Each target's `Info.plist` needs a URL type for it, where the two `com.example.myapp` strings are that scheme:
 
@@ -104,7 +156,7 @@ enum AppAuth {
 
 ## Step 3 — The auth manager
 
-`DrawbridgeAuth.swift`:
+`DrawbridgeAuth.swift`. Write the next block to the file exactly as it is. If you can extract it mechanically instead of retyping it, do: it is the part of the skill where a transcription error is most likely.
 
 ```swift
 import AuthenticationServices
@@ -570,13 +622,10 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 12) {
             if auth.isSigningIn {
                 ProgressView("Signing in…")
-            } else if let email = auth.email {
-                Text("Signed in as \(email)")
-                Button("Call an API") { Task { await callApi() } }
-                Button("Sign out") { Task { await auth.signOut() } }
+            } else if auth.isSignedIn {
+                signedInView
             } else {
-                Text("Not signed in")
-                Button("Sign in") { Task { await signIn() } }
+                signedOutView
             }
             if let message {
                 Text(message)
@@ -585,52 +634,87 @@ struct ContentView: View {
         .padding()
     }
 
+    private var signedInView: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(auth.email.map { "Signed in as \($0)" } ?? "Signed in")
+            Button("Get access token") { Task { await getAccessToken() } }
+            Button("Sign out") { Task { await auth.signOut() } }
+        }
+    }
+
+    private var signedOutView: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Not signed in")
+            Button("Sign in") { Task { await signIn() } }
+        }
+    }
+
     private func signIn() async {
         do {
-            let enrollment = try await auth.signIn(options: SignInOptions())
-            message = Self.note(for: enrollment)
+            _ = try await auth.signIn(options: SignInOptions())
+            message = nil
         } catch {
             message = DrawbridgeAuth.isUserCancellation(error) ? nil : error.localizedDescription
         }
     }
 
-    private func callApi() async {
+    private func getAccessToken() async {
         do {
-            let accessToken = try await auth.validAccessToken()
-            // Send it to your own API as `Authorization: Bearer <accessToken>`. Never print it.
-            message = "Access token ready (\(accessToken.count) characters)"
+            // This is the call every authenticated request starts with.
+            _ = try await auth.validAccessToken()
+            message = "Access token valid until \(Self.timeString(auth.tokens?.expiresAt))"
         } catch {
             message = error.localizedDescription
         }
     }
 
-    private static func note(for enrollment: PasskeyEnrollment) -> String? {
-        switch enrollment {
-        case .notRequested: return nil
-        case .enrolled: return "Passkey added."
-        case .cancelled: return "Passkey setup was skipped."
-        case .unavailable: return "This realm does not offer passkeys."
+    private static func timeString(_ date: Date?) -> String {
+        guard let date else { return "an unknown time" }
+        return DateFormatter.localizedString(from: date, dateStyle: .none, timeStyle: .medium)
+    }
+}
+```
+
+A project created from the `project.yml` above has no entry point yet. Add `MyApp.swift` to `Sources`, once for both targets:
+
+```swift
+import SwiftUI
+
+@main
+struct MyApp: App {
+    var body: some Scene {
+        Window("MyApp", id: "main") {
+            ContentView()
         }
     }
 }
 ```
 
-Replace the app's root view with this one, or wire the three calls into the app's own sign-in screen.
+`Window` rather than `WindowGroup` is deliberate: it is what keeps an email verification link from opening a second window on macOS.
+
+Replace an existing app's root view with this one, or wire the three calls (`signIn`, `validAccessToken`, `signOut`) into the app's own sign-in screen. `validAccessToken()` returns the token to send to your API as `Authorization: Bearer <accessToken>`; never print it.
 
 ## Step 5 — Verify
 
 **Verify yourself before reporting done:**
 
 1. Fetch `<issuer URL>/.well-known/openid-configuration` and confirm it returns JSON — this proves the issuer resolves and is reachable. A failure here means a wrong or unreachable issuer; fix that before anything else.
-2. Compare the three strings in `AppAuth` with the registration. The redirect URI must match character for character, and its scheme must be lower case.
-3. Build each target the integration goes into (in Xcode, or `xcodebuild -scheme <scheme> build`). That needs a Mac with Xcode: if you are not on one, hand the build to the user before going further.
+2. Confirm Drawbridge accepts the redirect URI, before anyone opens Xcode. Replace the angle-bracket placeholders, with the redirect URI URL-encoded:
+
+   ```sh
+   curl -s -o /dev/null -w '%{http_code}\n' "<issuer URL>/protocol/openid-connect/auth?client_id=<client ID>&redirect_uri=<redirect URI>&response_type=code&scope=openid&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256"
+   ```
+
+   `200` means the login page was served and the redirect URI is accepted. `400` means it was refused: either it is not registered for this client, or this Drawbridge does not accept native redirect URIs. Compare the URI character for character, and check its scheme is lower case.
+3. Compare the three strings in `AppAuth` with the registration.
+4. Build each target the integration goes into (in Xcode, or `xcodebuild -scheme <scheme> build`). That needs a Mac with Xcode: if you are not on one, hand the build to the user before going further.
 
 **Then hand this checklist to the user** — the sign-in round-trip needs a device:
 
 1. Run the app and press Sign in. On macOS a system prompt appears first, naming the SSO host ("<App> Wants to Use <sso host> to Sign In"); confirm it. Then the realm's Drawbridge login page appears.
 2. Sign in — the window closes and the app shows the signed-in email.
-3. Press Call an API — the app reports that an access token is ready.
-4. Leave the app for five minutes, then press Call an API again — it still works and no sign-in window appears: the token was refreshed.
+3. Press Get access token — the app shows the time the access token expires.
+4. Leave the app for five minutes, then press Get access token again — the expiry time is later than before, and no sign-in window appeared: the token was refreshed.
 5. Quit and relaunch the app — still signed in.
 6. Press Sign out — a window appears briefly and the app shows Not signed in.
 7. Press Sign in — the login page asks for credentials, because signing out ended the browser session too.
@@ -660,10 +744,16 @@ With the default, a user who leaves the app for more than 30 minutes signs in ag
 
 ## Offline access (opt-in)
 
-Ask for an offline token only when the user asks to stay signed in, through the app's own "keep me signed in" control:
+Ask for an offline token only when the user asks to stay signed in, through the app's own control. In Step 4's view that is a switch the user turns on before signing in. Never request it on every sign-in.
 
 ```swift
-let enrollment = try await auth.signIn(options: SignInOptions(offlineAccess: true))
+@State private var keepMeSignedIn = false
+
+// In signedOutView, above the Sign in button:
+Toggle("Keep me signed in", isOn: $keepMeSignedIn)
+
+// signIn passes the switch's value:
+_ = try await auth.signIn(options: SignInOptions(offlineAccess: keepMeSignedIn))
 ```
 
 Before offering it, know what it means:
@@ -687,21 +777,35 @@ Passkeys work inside the sign-in window on both platforms, verified on a Mac wit
 | `.cancelled` | The user backed out of the setup page | Offer again on a later sign-in, never twice in one sign-in |
 | `.unavailable` | The realm does not offer passkey enrollment. The sign-in itself succeeded | Stop offering: this realm cannot do it |
 
-Offering it once, on the first sign-in:
+The app's own sign-in screen asks, with a button whose label is the question. Tapping it is the yes, so the option is never sent without the user's choice. On macOS say "Touch ID" instead of "Face ID" in the label.
 
 ```swift
 @AppStorage("passkeyOffered") private var passkeyOffered = false
 
-private func signIn() async {
+// In signedOutView, below the Sign in button. It disappears once the user has answered.
+if !passkeyOffered {
+    Button("Sign in and set up Face ID") { Task { await signIn(enrollPasskey: true) } }
+}
+
+// signIn takes the answer. If the app also offers offline access, set options.offlineAccess here too.
+private func signIn(enrollPasskey: Bool = false) async {
     do {
         var options = SignInOptions()
-        if !passkeyOffered { options.enrollPasskey = true }
-
+        options.enrollPasskey = enrollPasskey
         let enrollment = try await auth.signIn(options: options)
-        if enrollment != .cancelled { passkeyOffered = true }
+        if enrollPasskey, enrollment != .cancelled { passkeyOffered = true }
         message = Self.note(for: enrollment)
     } catch {
         message = DrawbridgeAuth.isUserCancellation(error) ? nil : error.localizedDescription
+    }
+}
+
+private static func note(for enrollment: PasskeyEnrollment) -> String? {
+    switch enrollment {
+    case .notRequested: return nil
+    case .enrolled: return "Passkey added."
+    case .cancelled: return "Passkey setup was skipped."
+    case .unavailable: return "This realm does not offer passkeys."
     }
 }
 ```
