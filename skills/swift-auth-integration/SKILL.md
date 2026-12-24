@@ -812,7 +812,7 @@ private static func note(for enrollment: PasskeyEnrollment) -> String? {
 }
 ```
 
-Passkeys have to be switched on in the realm by its owner, in the Keycloak console: Realm settings → Login → **Enable Passkeys** on, and Authentication → Policies → **WebAuthn Passwordless Policy** → Relying Party ID set to the SSO host. The app cannot turn them on, and `.unavailable` is what comes back on a realm without them. The iOS simulator holds no passkey, so test on a real device.
+Passkeys have to be switched on in the realm by its owner, in the Keycloak console: Realm settings → Login → **Enable Passkeys** on. The app cannot turn them on, and `.unavailable` is what comes back on a realm that does not allow creating a passkey. The iOS simulator holds no passkey, so test on a real device.
 
 ## Email verification and password reset
 
