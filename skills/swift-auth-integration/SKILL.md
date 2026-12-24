@@ -29,9 +29,11 @@ If the Drawbridge MCP server is connected, everything can be done without the da
 
 - Issuer URL, client ID and redirect URI (above)
 - The Xcode targets the integration goes into: iOS, macOS, or both
-- Two optional features, both off by default. Don't ask yet. Once the basic sign-in passes Step 5, offer them to the user in these words:
-  - **Offline access ("keep me signed in").** "With the default setup, a user signs in again after 30 minutes away from the app. If you want them to stay signed in for up to 30 days, the app can ask for an offline token behind a 'keep me signed in' switch. Do you want that?" If yes, apply the Offline access section below.
-  - **Passkeys.** "If your realm has passkeys switched on, the app can offer each user a passkey (Touch ID or Face ID) the first time they sign in. Do you want that?" If yes, apply the Passkeys section below.
+- One decision, made after the basic sign-in passes Step 5: how staying signed in should feel. Ask the user "When someone opens the app after a break, what should happen?" and match the answer:
+  - **"They pick up where they left off, for weeks, without ever seeing the sign-in page again."** That is offline access: a token that lasts 30 days and gets 30 more with each use. Apply the Offline access section below, and tell the user what it costs: Drawbridge shows no consent screen, so the app's own switch is the only consent, and the token outlives a sign-out on the website unless the app revokes it.
+  - **"Signing in again is fine, but it should be instant, with no password to type."** That is passkeys: one Face ID or Touch ID prompt in place of the password. Apply the Passkeys section below. It only works once passkeys are switched on in the realm, which the realm's owner does in the Keycloak console.
+  - **"The default is fine."** With the default, a user signs in again after 30 minutes away, or 10 hours after signing in. Nothing to add.
+  - The first two answers combine: a passkey makes the first sign-in instant, and offline access removes the ones after it.
 
 The sign-in window shares the user's browser session by default. Change that only if the user says the app's sign-in must stay separate from the browser; the "Shared or private browser session" section below says how.
 
@@ -721,7 +723,7 @@ Replace an existing app's root view with this one, or wire the three calls (`sig
 
 If the user reports a failure, walk the troubleshooting table below before changing any code — the cause is almost always configuration, not the wiring.
 
-Once every step passes, offer the user the two optional features from "Collect these inputs" and apply the section each one names.
+Once every step passes, ask the user the question from "Collect these inputs" about how staying signed in should feel, and apply the section each answer names.
 
 ## Shared or private browser session
 
