@@ -28,7 +28,7 @@ Copy the issuer URL verbatim from the realm overview page rather than composing 
 
 If the Drawbridge MCP server is connected, everything below can be done without the dashboard: **`listRealms`** returns each realm's `realmIssuerURL` (that is the issuer URL — copy it verbatim), and registering with **`registerOidcClient`** returns `issuerUrl` and `keycloakClientId` directly in the response (public is the default client type — no `clientType` argument needed). Otherwise the user does it themselves in the Drawbridge dashboard (realm → Registered apps) and hands you the two strings.
 
-The redirect URI is exact-match with **one registered URI** for this app: the dev origin root, e.g. `http://localhost:5173` — no trailing slash, no path. Loopback `http` is allowed; anything else must be `https`. No secret is issued for public clients.
+The redirect URI is exact-match with **one registered URI** for this app: the dev origin root, e.g. `http://localhost:5173` — no trailing slash, no path. Loopback `http` is allowed; any other web address must be `https`. A native app registers a reverse-DNS scheme instead, such as `com.example.app:/callback`. No secret is issued for public clients.
 
 ## Collect these inputs
 

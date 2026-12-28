@@ -23,7 +23,7 @@ You need three strings from an already-registered Drawbridge OIDC app:
 
 Copy the issuer URL verbatim from the realm overview page rather than composing it.
 
-If the Drawbridge MCP server is connected, everything can be done without the dashboard: **`listRealms`** returns each realm's `realmIssuerURL` (that is the issuer URL — copy it verbatim; if more than one realm comes back, ask the user which one this app serves rather than guessing on a write action), and registering with **`registerOidcClient`** (public is the default client type — no `clientType` argument needed) returns `issuerUrl` and `keycloakClientId` directly in the response. Otherwise the user registers an app in the Drawbridge dashboard (realm → Registered apps) and hands you the strings. The redirect URIs are exact-match: `http://localhost:5173` works for local development (loopback http is allowed), everything else must be `https`.
+If the Drawbridge MCP server is connected, everything can be done without the dashboard: **`listRealms`** returns each realm's `realmIssuerURL` (that is the issuer URL — copy it verbatim; if more than one realm comes back, ask the user which one this app serves rather than guessing on a write action), and registering with **`registerOidcClient`** (public is the default client type — no `clientType` argument needed) returns `issuerUrl` and `keycloakClientId` directly in the response. Otherwise the user registers an app in the Drawbridge dashboard (realm → Registered apps) and hands you the strings. The redirect URIs are exact-match: `http://localhost:5173` works for local development (loopback http is allowed), and any other web address must be `https`. A native app registers a reverse-DNS scheme instead, such as `com.example.app:/callback`.
 
 ## Collect these inputs
 
@@ -190,7 +190,7 @@ The OIDC code is identical — only environment-variable access and the dev orig
 - **Typing:** drop `src/vite-env.d.ts`; declare the two `process.env` fields yourself (or via `env.d.ts` with the CRA types).
 - **Dev origin:** CRA serves on `http://localhost:3000` by default — use that as `redirect_uri` and register it as one of the client's redirect URIs.
 
-React Native is out of scope: it has no browser redirect flow and uses OS-level auth tabs instead.
+Native apps are out of scope for this skill: they sign in through the system's sign-in window on a reverse-DNS redirect URI, not a web address.
 
 ## Troubleshooting
 
