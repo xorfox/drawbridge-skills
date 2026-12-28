@@ -31,7 +31,7 @@ If the Drawbridge MCP server is connected, everything can be done without the da
 - The Xcode targets the integration goes into: iOS, macOS, or both
 - One decision, made after the basic sign-in passes Step 5: how staying signed in should feel. Ask the user "When someone opens the app after a break, what should happen?" and match the answer:
   - **"They pick up where they left off, for weeks, without ever seeing the sign-in page again."** That is offline access: a token that lasts 30 days and gets 30 more with each use. Apply the Offline access section below, and tell the user what it costs: Drawbridge shows no consent screen, so the app's own switch is the only consent, and the token outlives a sign-out on the website unless the app revokes it.
-  - **"Signing in again is fine, but it should be instant, with no password to type."** That is passkeys: one Face ID or Touch ID prompt in place of the password. Apply the Passkeys section below. It only works once passkeys are switched on in the realm, which the realm's owner does in the Keycloak console.
+  - **"Signing in again is fine, but it should be instant, with no password to type."** That is passkeys: one Face ID or Touch ID prompt in place of the password. Apply the Passkeys section below. It only works once passkeys are switched on in the realm, which the realm's owner does in Drawbridge.
   - **"The default is fine."** With the default, a user signs in again after 30 minutes away, or 10 hours after signing in. Nothing to add.
   - The first two answers combine: a passkey makes the first sign-in instant, and offline access removes the ones after it.
 
@@ -178,7 +178,7 @@ enum PasskeyEnrollment {
     case notRequested
     case enrolled      // the user created a passkey
     case cancelled     // the user backed out of the setup page
-    case unavailable   // the realm does not offer passkey enrollment
+    case unavailable   // the realm does not let users create a passkey
 }
 
 enum DrawbridgeAuthError: Error, LocalizedError {
@@ -777,7 +777,7 @@ Passkeys work inside the sign-in window on both platforms, verified on a Mac wit
 | --- | --- | --- |
 | `.enrolled` | Passkey created | Remember it and stop offering |
 | `.cancelled` | The user backed out of the setup page | Offer again on a later sign-in, never twice in one sign-in |
-| `.unavailable` | The realm does not offer passkey enrollment. The sign-in itself succeeded | Stop offering: this realm cannot do it |
+| `.unavailable` | The realm does not let users create a passkey. The sign-in itself succeeded | Stop offering: this realm cannot do it |
 
 The app's own sign-in screen asks, with a button whose label is the question. Tapping it is the yes, so the option is never sent without the user's choice. On macOS say "Touch ID" instead of "Face ID" in the label.
 
@@ -807,12 +807,14 @@ private static func note(for enrollment: PasskeyEnrollment) -> String? {
     case .notRequested: return nil
     case .enrolled: return "Passkey added."
     case .cancelled: return "Passkey setup was skipped."
-    case .unavailable: return "This realm does not offer passkeys."
+    case .unavailable: return "This realm does not let users create a passkey."
     }
 }
 ```
 
-Passkeys have to be switched on in the realm by its owner, in the Keycloak console: Realm settings → Login → **Enable Passkeys** on. The app cannot turn them on, and `.unavailable` is what comes back on a realm that does not allow creating a passkey. The iOS simulator holds no passkey, so test on a real device.
+Passkeys are off on every realm until the realm's owner turns them on. The owner does that in Drawbridge, on the realm's page: the **Passkeys** card, switch **Allow passkeys** on. If the Drawbridge MCP server is connected, an agent can do it with **`setRealmPasskeys`** (`realmName`, `enabled: true`). It is a HIGH-risk tool: the call raises a pending action, the change happens only after the owner approves it, and it needs the `sign-in:write` scope. Confirm with **`getRealmEmailConfig`** that `passkeysEnabled` is true before you rely on it. The app itself cannot turn passkeys on.
+
+Until the owner does, the login page offers no passkey. `.unavailable` is a different case: the realm does not let users create a passkey at all, which is a separate setting in Keycloak that Drawbridge does not manage. The iOS simulator holds no passkey, so test on a real device.
 
 ## Email verification and password reset
 
@@ -854,7 +856,8 @@ The redirect URI does not change between environments: it names the app, not a s
 | The sign-in page sits on "check your email" | Email verification. The link opens in the browser; the user returns to the window and continues from the page. |
 | A second app window opens on macOS during email verification | The scene uses `WindowGroup`. Switch to `Window`, or ignore the callback in `onOpenURL`. |
 | The user cancelled a sign-in, and the next sign-in skips the login form | The cancelled attempt left a session in the shared browser. It is the one-tap sign-in described under "Shared or private browser session"; use an ephemeral session if the app must always ask. |
-| The login page offers no passkey, or enrollment returns `.unavailable` | The realm's owner has not switched passkeys on in the Keycloak console. Nothing the app can do. |
+| The login page offers no passkey | Passkeys are off for the realm. The owner turns them on in Drawbridge (realm page → Passkeys → Allow passkeys), or an agent calls `setRealmPasskeys` and the owner approves. |
+| Enrollment returns `.unavailable` | The realm does not let users create a passkey. The owner re-enables **Webauthn Register Passwordless** under Authentication → Required actions in the Keycloak console. |
 | No passkey is offered in the iOS simulator | The simulator holds no passkey. It can only offer the QR code flow for a passkey on another device. Test on a real device. |
 | Xcode's console shows `RBSServiceErrorDomain … "Client not entitled"` at sign-in | Harmless noise from iOS. It appears when running on a device with a Personal Team, and does not affect sign-in. |
 
@@ -863,5 +866,5 @@ The redirect URI does not change between environments: it names the app, not a s
 - Registering the OIDC client itself — use `registerOidcClient` (MCP) or the Drawbridge dashboard.
 - Android, React Native, Flutter.
 - Sign-in through the user's default browser with a loopback redirect (`http://127.0.0.1`). The system sign-in window covers the same need without a local listener.
-- Turning passkeys on for a realm: the realm's owner does that in the Keycloak console.
+- Turning passkeys on for a realm: the realm's owner does that in Drawbridge, or approves an agent's `setRealmPasskeys` call.
 - Verifying access tokens — the access token your app receives is a JWT your API must verify on every request. See the **api-token-validation** skill.
