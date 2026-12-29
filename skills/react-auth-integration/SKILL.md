@@ -13,6 +13,8 @@ Wire a React app built with Vite to authenticate users against a Drawbridge real
 
 Tested stack: Vite + React 19 + `react-oidc-context` 3.x + `oidc-client-ts` 3.x. If the project uses Next.js or another SSR framework, stop and tell the user this skill covers SPAs only.
 
+Files under `files/` beside this `SKILL.md` are the code this skill adds to the project. Copy each one to the path given instead of retyping it.
+
 ## Before you start
 
 You need three strings from an already-registered Drawbridge OIDC app:
@@ -48,102 +50,28 @@ VITE_OIDC_CLIENT_ID=app-my-app
 ```
 
 `src/vite-env.d.ts` (keeps TypeScript happy):
-
-```ts
-/// <reference types="vite/client" />
-
-interface ImportMetaEnv {
-	readonly VITE_OIDC_ISSUER: string;
-	readonly VITE_OIDC_CLIENT_ID: string;
-}
-
-interface ImportMeta {
-	readonly env: ImportMetaEnv;
-}
-```
+ Copy [files/src/vite-env.d.ts](files/src/vite-env.d.ts) there.
 
 ## Step 3 — Create the UserManager
 
 `src/auth.ts`:
+ Copy [files/src/auth.ts](files/src/auth.ts) there.
 
-```ts
-import { UserManager } from 'oidc-client-ts';
-
-// The whole Drawbridge integration is three strings from your registration:
-// issuer URL, client ID, redirect URI. There is no client secret: the app is
-// a public client and PKCE (S256, the library default for the code flow)
-// replaces it.
-export const userManager = new UserManager({
-	authority: import.meta.env.VITE_OIDC_ISSUER,
-	client_id: import.meta.env.VITE_OIDC_CLIENT_ID,
-	redirect_uri: 'http://localhost:5173',
-	post_logout_redirect_uri: 'http://localhost:5173',
-	scope: 'openid profile email'
-});
-```
-
-The `redirect_uri` must match one of the client's registered redirect URIs **exactly** — scheme, host, port, and path. `http://localhost:5173` is Vite's default dev origin; if the project serves elsewhere (different port, or the CRA port 3000 case below), substitute the actual origin in both URI fields **and** make sure it is one of the registered redirect URIs.
+Both URIs are the origin the app is served from, and each must match one of the client's registered redirect URIs **exactly** — scheme, host, port, and path. `http://localhost:5173` is Vite's default dev origin; if the project serves elsewhere (a different port, or the CRA port 3000 case below), register that origin too.
 
 If the app should keep users logged in across refreshes for the token lifetime, add `automaticSilentRenew: true`. Leave it off for a login-only integration: a refresh then means logging in again, with no iframes or refresh tokens to reason about.
 
 ## Step 4 — Wrap the app in the AuthProvider
 
 `src/main.tsx`:
-
-```tsx
-import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
-import { AuthProvider } from 'react-oidc-context';
-import { userManager } from './auth';
-import App from './App';
-
-createRoot(document.getElementById('root')!).render(
-	<StrictMode>
-		<AuthProvider userManager={userManager}>
-			<App />
-		</AuthProvider>
-	</StrictMode>
-);
-```
+ Copy [files/src/main.tsx](files/src/main.tsx) there.
 
 `react-oidc-context` handles the OIDC callback automatically: when the provider is redirected back with a code, it completes the token exchange before rendering.
 
 ## Step 5 — Use the auth state
 
 `src/App.tsx` (minimal pattern — adapt the UI to the app):
-
-```tsx
-import { useAuth } from 'react-oidc-context';
-
-function App() {
-	const auth = useAuth();
-
-	if (auth.isLoading) return <p>Checking your session…</p>;
-
-	if (auth.error) {
-		return (
-			<div>
-				<p>{String(auth.error)}</p>
-				<button onClick={() => void auth.signinRedirect()}>Try again</button>
-			</div>
-		);
-	}
-
-	if (!auth.isAuthenticated) {
-		return <button onClick={() => void auth.signinRedirect()}>Log in with Drawbridge</button>;
-	}
-
-	const profile = auth.user?.profile;
-	return (
-		<div>
-			<p>Signed in as {profile?.email}</p>
-			<button onClick={() => void auth.signoutRedirect()}>Log out</button>
-		</div>
-	);
-}
-
-export default App;
-```
+ Copy [files/src/App.tsx](files/src/App.tsx) there.
 
 Useful state on `auth.user`: `profile` (ID-token claims — email, name, groups), `access_token` (for calling your backend APIs), `expires_at` (unix seconds).
 
@@ -180,7 +108,7 @@ Then make it so, using the Drawbridge MCP server if it is connected:
 
 ## Going to production
 
-Add the production callback (e.g. `https://app.example.com`) to the client's redirect URIs — via `updateOidcClient` if you have the Drawbridge MCP server, or the Drawbridge dashboard (realm → Registered apps). The client ID does not change; make the URIs environment-driven in `auth.ts` (e.g. `${window.location.origin}`) so one build serves both environments.
+Add the production callback (e.g. `https://app.example.com`) to the client's redirect URIs — via `updateOidcClient` if you have the Drawbridge MCP server, or the Drawbridge dashboard (realm → Registered apps). The client ID does not change; `auth.ts` sends the origin the app is served from, so one build serves both environments.
 
 ## Adapting to another bundler (CRA, webpack, Parcel)
 
@@ -188,7 +116,7 @@ The OIDC code is identical — only environment-variable access and the dev orig
 
 - **Env vars:** `import.meta.env.VITE_OIDC_ISSUER` becomes `process.env.REACT_APP_OIDC_ISSUER` (CRA) or whatever your bundler's define mechanism provides (webpack `DefinePlugin`, Parcel `--env` prefixes). Keep the same two variables, prefixed appropriately, and never commit `.env.local`.
 - **Typing:** drop `src/vite-env.d.ts`; declare the two `process.env` fields yourself (or via `env.d.ts` with the CRA types).
-- **Dev origin:** CRA serves on `http://localhost:3000` by default — use that as `redirect_uri` and register it as one of the client's redirect URIs.
+- **Dev origin:** CRA serves on `http://localhost:3000` by default — register that origin as one of the client's redirect URIs.
 
 React Native is out of scope: it has no browser redirect flow and uses OS-level auth tabs instead.
 

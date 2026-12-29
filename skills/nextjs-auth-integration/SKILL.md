@@ -14,6 +14,8 @@ PKCE is a non-issue here: S256 is Auth.js's default check for every provider (co
 
 Tested stack: Next.js 16 (App Router, with the `cacheComponents` default) + `next-auth` 5.0.0-beta.32 (`Keycloak` provider). If the project is a client-rendered React SPA with no Next.js server, stop and use the `react-auth-integration` skill instead — that is a public client and a different registration.
 
+Files under `files/` beside this `SKILL.md` are the code this skill adds to the project. Copy each one to the path given instead of retyping it.
+
 If the project has an `AGENTS.md` pointing at the docs bundled with the installed package (`node_modules/next/dist/docs/`), read the relevant pages and prefer them on any conflict — those docs match the project's exact Next version, while this skill was verified against Next.js 16.
 
 ## Before you start
@@ -62,111 +64,22 @@ The three `AUTH_KEYCLOAK_*` names are Auth.js conventions — with them set, the
 ## Step 3 — The auth config and route handler
 
 `auth.ts` in the project root:
-
-```ts
-import NextAuth from "next-auth";
-import Keycloak from "next-auth/providers/keycloak";
-
-export const { handlers, auth, signIn, signOut } = NextAuth({
-  providers: [Keycloak],
-  // Self-hosted (anything that is not Vercel) must opt in to host detection,
-  // or every request fails with UntrustedHost.
-  trustHost: true,
-  callbacks: {
-    // Keep the id_token around: federated logout (Step 5) needs it as the
-    // id_token_hint when we end the realm's SSO session ourselves.
-    async jwt({ token, account }) {
-      if (account) {
-        token.idToken = account.id_token;
-      }
-      return token;
-    },
-    async session({ session, token }) {
-      (session as { idToken?: string }).idToken = token.idToken as string | undefined;
-      return session;
-    },
-  },
-});
-```
+ Copy [files/auth.ts](files/auth.ts) there.
 
 `app/api/auth/[...nextauth]/route.ts` — the handler mount; this path is the registered callback URI:
-
-```ts
-import { handlers } from "@/auth";
-
-export const { GET, POST } = handlers;
-```
+ Copy [files/app/api/auth/[...nextauth]/route.ts](files/app/api/auth/[...nextauth]/route.ts) there.
 
 ## Step 4 — The page
 
 A server component reading `auth()`; login is a server action calling `signIn`. `app/page.tsx`:
-
-```tsx
-import { auth, signIn } from "@/auth";
-
-// The page reads the session per request. With Next 16's cacheComponents
-// default, marking the route non-instant makes it a blocking dynamic route —
-// a static prerender would run auth() at build time and fail.
-export const instant = false;
-
-export default async function Home() {
-  const session = await auth();
-
-  if (!session?.user) {
-    return (
-      <main>
-        <p>You are logged out.</p>
-        <form
-          action={async () => {
-            "use server";
-            await signIn("keycloak");
-          }}
-        >
-          <button type="submit">Log in with Drawbridge</button>
-        </form>
-      </main>
-    );
-  }
-
-  return (
-    <main>
-      <p>Signed in as {session.user.email ?? session.user.name}.{" "}
-        <a href="/api/auth/federated-logout">Log out</a></p>
-      <pre>{JSON.stringify(session.user, null, 2)}</pre>
-    </main>
-  );
-}
-```
+ Copy [files/app/page.tsx](files/app/page.tsx) there.
 
 Adapt the markup to the app. The important parts: `export const instant = false` (see the troubleshooting table for what happens with the older `export const dynamic`), and `signIn("keycloak")` inside a server action — no client-side OIDC state to manage.
 
 ## Step 5 — Federated logout
 
 `signOut()` only destroys the local Auth.js session — a well-known Keycloak gap: the realm's SSO session survives, and the next login is silently signed in. End it properly with a small route. `app/api/auth/federated-logout/route.ts`:
-
-```ts
-import { auth, signOut } from "@/auth";
-import { NextResponse } from "next/server";
-
-export async function GET(request: Request) {
-  const session = (await auth()) as { idToken?: string } | null;
-  const idToken = session?.idToken;
-  const issuer = process.env.AUTH_KEYCLOAK_ISSUER;
-  // Bare origin, NO trailing slash — must match a registered URI exactly
-  // or Keycloak rejects it as an invalid redirect uri.
-  const origin = (process.env.APP_URL ?? new URL(request.url).origin).replace(/\/+$/, "");
-
-  await signOut({ redirect: false });
-
-  if (idToken && issuer) {
-    const url = new URL(`${issuer}/protocol/openid-connect/logout`);
-    url.searchParams.set("id_token_hint", idToken);
-    url.searchParams.set("post_logout_redirect_uri", origin);
-    return NextResponse.redirect(url);
-  }
-  return NextResponse.redirect(origin);
-}
-```
+ Copy [files/app/api/auth/federated-logout/route.ts](files/app/api/auth/federated-logout/route.ts) there.
 
 Point the app's Log out link at `/api/auth/federated-logout` (a plain link — it redirects the page).
 

@@ -1,6 +1,31 @@
 # drawbridge-skills
 
-Agent skills for the Drawbridge project.
+Agent skills for the Drawbridge project. Each skill is a folder in `skills/`: a `SKILL.md` that the agent reads first, and the files it adds to a project beside it.
+
+## Install a skill
+
+Installing a skill is the supported way to load it. The installer is [`skills`](https://github.com/vercel-labs/skills) (Node 22.20 or later). It copies the whole skill folder, `SKILL.md` and files alike, into your agent's skills directory.
+
+```sh
+# Every skill, into the current project
+npx skills add xorfox/drawbridge-skills
+
+# One skill
+npx skills add xorfox/drawbridge-skills --skill react-auth-integration
+
+# For the user rather than one project
+npx skills add xorfox/drawbridge-skills --skill react-auth-integration -g
+```
+
+To see the skills on offer before installing any: `npx skills add xorfox/drawbridge-skills --list`.
+
+The installer picks the agents it finds on the machine. To name them, and to skip prompts: `npx skills add xorfox/drawbridge-skills --skill react-auth-integration -a claude-code -y`. Agent IDs are in the installer's [supported agents](https://github.com/vercel-labs/skills/blob/main/docs/agents.md) list.
+
+## Writing a skill
+
+Code that an agent copies into a customer's project ships as a file beside the `SKILL.md`, not inside it, and the `SKILL.md` links to it: `[files/src/auth.ts](files/src/auth.ts)`. A file goes under `files/` at the path it takes in the customer's project, as in `files/src/lib/oidc.ts`. A part of a file the project already has goes in `files/fragments/`. Commands, environment values and one-line edits stay in the `SKILL.md`.
+
+[`scripts/check-skill-files.mjs`](scripts/check-skill-files.mjs) runs on pull requests and fails when a `SKILL.md` links to a file that is not in the skill folder, or when a file beside a `SKILL.md` is not linked from it.
 
 ## Skill drift check
 

@@ -12,6 +12,8 @@ Wire an Angular app to authenticate users against a Drawbridge realm using OpenI
 
 Tested stack: Angular 22 (standalone components, signals) + `angular-auth-oidc-client` 22.x. The wiring is the same for recent Angular versions that support `provideAuth`. If the project uses NgModules or AngularJS hybrid mode, stop and tell the user this skill covers standalone-API Angular only.
 
+Files under `files/` beside this `SKILL.md` are the code this skill adds to the project. Copy each one to the path given instead of retyping it.
+
 ## Before you start
 
 You need three strings from an already-registered Drawbridge OIDC app:
@@ -41,55 +43,17 @@ npm install angular-auth-oidc-client
 The issuer and client ID live in `src/environments/` files, swapped by build-time file replacement. If the project has no environments directory, generate it (`ng generate environments` creates the files and wires `fileReplacements` into `angular.json`).
 
 `src/environments/environment.ts` (production placeholder):
-
-```ts
-export const environment = {
-  oidcIssuer: 'https://sso.drawbridge.xorfox.sh/realms/<realm-name>',
-  oidcClientId: 'app-my-app',
-};
-```
+ Copy [files/src/environments/environment.ts](files/src/environments/environment.ts) there.
 
 `src/environments/environment.development.ts` (used by `ng serve`):
-
-```ts
-export const environment = {
-  oidcIssuer: 'https://sso.drawbridge.xorfox.sh/realms/<realm-name>',
-  oidcClientId: 'app-my-app',
-};
-```
+ Copy [files/src/environments/environment.development.ts](files/src/environments/environment.development.ts) there.
 
 The redirect URIs are derived from `window.location.origin` (Step 3), so the environment files carry only these two strings.
 
 ## Step 3 — Provide the auth config
 
 `src/app/app.config.ts`:
-
-```ts
-import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
-import { provideRouter } from '@angular/router';
-import { provideAuth } from 'angular-auth-oidc-client';
-import { environment } from '../environments/environment';
-import { routes } from './app.routes';
-
-export const appConfig: ApplicationConfig = {
-  providers: [
-    provideBrowserGlobalErrorListeners(),
-    provideRouter(routes),
-    provideAuth({
-      config: {
-        configId: 'drawbridge',
-        authority: environment.oidcIssuer,
-        clientId: environment.oidcClientId,
-        redirectUrl: window.location.origin,
-        postLogoutRedirectUri: window.location.origin,
-        scope: 'openid profile email',
-        responseType: 'code',
-      },
-    }),
-    // See Step 4 — the startup check goes here, NOT inside provideAuth.
-  ],
-};
-```
+ Copy [files/src/app/app.config.step-3.ts](files/src/app/app.config.step-3.ts) there.
 
 Three details that matter:
 
@@ -101,68 +65,11 @@ Three details that matter:
 
 The sign-in callback (code + state in the URL) must be exchanged before the first component renders. The library advertises `withAppInitializerAuthCheck()` for this — **do not use it**. It wires `checkAuthMultiple()` straight into Angular's `APP_INITIALIZER`; when the callback fails to validate (see the troubleshooting table — a login completed in another tab is enough), the initializer rejects and **Angular aborts bootstrap: a permanently blank page**. The failure path is unreachable, so no route or error UI you build ever runs.
 
-Instead, run the same check in an initializer that swallows the failure so the app boots signed-out. The complete `src/app/app.config.ts` (this replaces the Step 3 version — the initializer is a sibling of `provideAuth`, not nested in it):
-
-```ts
-import { ApplicationConfig, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
-import { provideRouter } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
-import { provideAuth, OidcSecurityService } from 'angular-auth-oidc-client';
-import { environment } from '../environments/environment';
-import { routes } from './app.routes';
-
-export const appConfig: ApplicationConfig = {
-  providers: [
-    provideBrowserGlobalErrorListeners(),
-    provideRouter(routes),
-    provideAuth({
-      config: {
-        configId: 'drawbridge',
-        authority: environment.oidcIssuer,
-        clientId: environment.oidcClientId,
-        redirectUrl: window.location.origin,
-        postLogoutRedirectUri: window.location.origin,
-        scope: 'openid profile email',
-        responseType: 'code',
-      },
-    }),
-    provideAppInitializer(() => {
-      const oidc = inject(OidcSecurityService);
-      return firstValueFrom(oidc.checkAuthMultiple()).catch((err) =>
-        console.error('OIDC callback check failed:', err)
-      );
-    }),
-  ],
-};
-```
+Instead, run the same check in an initializer that swallows the failure so the app boots signed-out. The complete `src/app/app.config.ts` (this replaces the Step 3 version — the initializer is a sibling of `provideAuth`, not nested in it): copy [files/src/app/app.config.ts](files/src/app/app.config.ts) over it.
 
 ## Step 5 — Use the auth state
 
-Minimal component pattern (adapt the UI to the app):
-
-```ts
-import { Component, computed, inject } from '@angular/core';
-import { OidcSecurityService } from 'angular-auth-oidc-client';
-
-@Component({ /* selector, template, ... */ })
-export class App {
-  private readonly oidc = inject(OidcSecurityService);
-
-  protected readonly authenticated = this.oidc.authenticated; // Signal<AuthenticatedResult>
-  protected readonly profile = computed(() => {
-    const result = this.oidc.userData(); // Signal<UserDataResult>
-    return (result?.userData ?? null) as Record<string, unknown> | null;
-  });
-
-  login(): void {
-    this.oidc.authorize(); // void — fire and forget, redirects the page
-  }
-
-  logout(): void {
-    this.oidc.logoff().subscribe(); // Observable — unsubscribed, nothing happens
-  }
-}
-```
+`src/app/app.ts` holds a minimal component. Start from [files/src/app/app.ts](files/src/app/app.ts): the class is complete, but its `@Component({...})` is a placeholder — keep the project's own selector, template and imports, and adapt the UI to the app.
 
 In a template: `@if (authenticated().isAuthenticated) { ... }`, then read claims from `profile()` (`profile()?.['email']`, `profile()?.['groups']`, `profile()?.['exp']` for token expiry in unix seconds).
 

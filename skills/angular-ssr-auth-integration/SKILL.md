@@ -12,6 +12,8 @@ Wire a server-rendered Angular app to authenticate users against a Drawbridge re
 
 Tested stack: Angular 22 (`@angular/ssr` with the Express server in `src/server.ts`) + `openid-client` 6.x + `cookie-session`. The wiring is the same for recent Angular versions whose dev server runs `src/server.ts` in `ng serve`. If the project has no SSR (no `src/server.ts`), it is a SPA — use `angular-spa-auth-integration` skill instead.
 
+Files under `files/` beside this `SKILL.md` are the code this skill adds to the project. Copy each one to the path given instead of retyping it.
+
 ## Before you start
 
 You need the app's dev origin (default `http://localhost:4200` — the Angular dev server's port) and a registered **confidential** Drawbridge OIDC app. Registration needs **two exact-match redirect URIs**, and each has one job:
@@ -58,139 +60,11 @@ SESSION_SECRET=<any long random string>
 
 ## Step 3 — The auth routes in the Express server
 
-In `src/server.ts`, above the static-file and Angular middleware, add `import 'dotenv/config'` and four routes. The shape below is the verified wiring; adapt names to taste.
+In `src/server.ts`, above the static-file and Angular middleware, add `import 'dotenv/config'` and four routes. The code is in two fragments beside this skill: [files/fragments/server.ts-setup.ts](files/fragments/server.ts-setup.ts) is the setup (imports, configuration and discovery), and [files/fragments/server.ts-routes.ts](files/fragments/server.ts-routes.ts) is the session and the routes. Add only the imports the file does not already have. The shape is the verified wiring; adapt names to taste.
 
-**Discovery must be lazy.** `ng build` imports `src/server.ts` for route extraction, so no top-level `await oidc.discovery(...)`, no top-level `process.exit` on missing config — the issuer metadata is fetched on the first auth request:
+**Discovery must be lazy.** `ng build` imports `src/server.ts` for route extraction, so no top-level `await oidc.discovery(...)`, no top-level `process.exit` on missing config — the issuer metadata is fetched on the first auth request. Copy [files/fragments/server.ts-setup.ts](files/fragments/server.ts-setup.ts) into it.
 
-```ts
-import 'dotenv/config';
-import { randomBytes } from 'node:crypto';
-import cookieSession from 'cookie-session';
-import express from 'express';
-import * as oidc from 'openid-client';
-
-const ISSUER = process.env['OIDC_ISSUER'] ?? '';
-const CLIENT_ID = process.env['OIDC_CLIENT_ID'] ?? '';
-const CLIENT_SECRET = process.env['OIDC_CLIENT_SECRET'] ?? '';
-const APP_URL = (process.env['APP_URL'] ?? 'http://localhost:4200').replace(/\/+$/, '');
-const SESSION_SECRET = process.env['SESSION_SECRET'] ?? randomBytes(32).toString('hex');
-const redirectUri = `${APP_URL}/api/auth/callback`;
-
-let oidcServer: oidc.Configuration | null = null;
-async function getOidcServer(): Promise<oidc.Configuration> {
-  if (oidcServer) return oidcServer;
-  if (!ISSUER || !CLIENT_ID || !CLIENT_SECRET) {
-    throw new Error('Missing OIDC_ISSUER, OIDC_CLIENT_ID, or OIDC_CLIENT_SECRET — see .env.example');
-  }
-  oidcServer = await oidc.discovery(new URL(ISSUER), CLIENT_ID, CLIENT_SECRET);
-  return oidcServer;
-}
-```
-
-Session and routes:
-
-```ts
-interface SampleSession {
-  state?: string;
-  verifier?: string;
-  claims?: Record<string, unknown>;
-  idToken?: string;
-}
-
-app.use(
-  cookieSession({
-    name: 'my-app-session',
-    secret: SESSION_SECRET,
-    sameSite: 'lax',
-    path: '/',
-  }),
-);
-
-// Login: mint PKCE + state into the session cookie, redirect to the realm.
-// PKCE (S256) is REQUIRED even for confidential clients on Drawbridge —
-// defense in depth — so the challenge is sent on every authorize.
-app.get('/api/auth/login', async (req, res, next) => {
-  try {
-    const oidcServer = await getOidcServer();
-    const session = req.session as SampleSession;
-    const verifier = oidc.randomPKCECodeVerifier();
-    session.verifier = verifier;
-    session.state = oidc.randomState();
-    const challenge = await oidc.calculatePKCECodeChallenge(verifier); // async in v6
-    const url = oidc.buildAuthorizationUrl(oidcServer, {
-      redirect_uri: redirectUri,
-      scope: 'openid profile email',
-      state: session.state,
-      code_challenge: challenge,
-      code_challenge_method: 'S256',
-    });
-    res.redirect(url.href);
-  } catch (err) {
-    next(err);
-  }
-});
-
-// Callback: the server redeems code + verifier + CLIENT SECRET. This is the
-// only place the secret is presented. The browser never sees it.
-app.get('/api/auth/callback', async (req, res, next) => {
-  try {
-    const oidcServer = await getOidcServer();
-    const session = req.session as SampleSession;
-    if (!session.state || !session.verifier) {
-      res.redirect('/');
-      return;
-    }
-    const tokens = await oidc.authorizationCodeGrant(
-      oidcServer,
-      new URL(req.originalUrl, APP_URL),
-      { expectedState: session.state, pkceCodeVerifier: session.verifier },
-    );
-    session.claims = tokens.claims() as Record<string, unknown>; // verified against the issuer's JWKS
-    session.idToken = tokens.id_token;
-    session.state = undefined;
-    session.verifier = undefined;
-    res.redirect('/');
-  } catch (err) {
-    next(err);
-  }
-});
-
-// Who am I: what the Angular component calls after hydration.
-app.get('/api/me', (req, res) => {
-  const session = req.session as SampleSession | undefined;
-  if (!session?.claims) {
-    res.status(401).json({ authenticated: false });
-    return;
-  }
-  res.json({ authenticated: true, claims: session.claims });
-});
-
-// Logout: clear the local session, then end the realm SSO session.
-app.get('/api/auth/logout', async (req, res, next) => {
-  try {
-    const session = req.session as SampleSession;
-    const idToken = session?.idToken;
-    session.claims = undefined;
-    session.idToken = undefined;
-    session.state = undefined;
-    session.verifier = undefined;
-    if (idToken) {
-      const oidcServer = await getOidcServer();
-      const url = oidc.buildEndSessionUrl(oidcServer, {
-        id_token_hint: idToken,
-        // Bare origin, NO trailing slash — must match a registered URI
-        // exactly or Keycloak rejects it as an invalid redirect uri.
-        post_logout_redirect_uri: APP_URL,
-      });
-      res.redirect(url.href);
-      return;
-    }
-    res.redirect('/');
-  } catch (err) {
-    next(err);
-  }
-});
-```
+Session and routes — copy [files/fragments/server.ts-routes.ts](files/fragments/server.ts-routes.ts) into it as well, below the setup.
 
 ## Step 4 — Allow the app's hosts in the SSR engine
 
@@ -206,54 +80,9 @@ For production, put the public hostname there (or terminate Host validation at a
 
 ## Step 5 — Use the auth state in the component
 
-The component reads `/api/me` **in the browser only** — the server-rendered pass shows a checking state, hydration fills in the real one:
+`src/app/app.ts` reads `/api/me` **in the browser only** — the server-rendered pass shows a checking state, hydration fills in the real one. Copy [files/src/app/app.ts](files/src/app/app.ts) there.
 
-```ts
-import { Component, PLATFORM_ID, inject, signal } from '@angular/core';
-import { isPlatformBrowser, JsonPipe } from '@angular/common';
-
-interface Me {
-  authenticated: boolean;
-  claims?: Record<string, unknown>;
-}
-
-@Component({
-  selector: 'app-root',
-  imports: [JsonPipe],
-  templateUrl: './app.html',
-})
-export class App {
-  private readonly platformId = inject(PLATFORM_ID);
-  protected readonly me = signal<Me | null>(null);
-
-  constructor() {
-    if (isPlatformBrowser(this.platformId)) {
-      fetch('/api/me')
-        .then((r) => (r.ok ? r.json() : { authenticated: false }))
-        .then((m) => this.me.set(m))
-        .catch(() => this.me.set({ authenticated: false }));
-    }
-  }
-}
-```
-
-`src/app/app.html` (minimal — adapt the UI to the app):
-
-```html
-<main>
-  <h1>My app</h1>
-  @if (me() === null) {
-    <p>Checking login state…</p>
-  } @else if (!me()!.authenticated) {
-    <p>You are logged out.</p>
-    <a href="/api/auth/login">Log in with Drawbridge</a>
-  } @else {
-    <p>Logged in. <a href="/api/auth/logout">Log out</a></p>
-    <h2>ID-token claims</h2>
-    <pre>{{ me()!.claims | json }}</pre>
-  }
-</main>
-```
+`src/app/app.html` (minimal — adapt the UI to the app): copy [files/src/app/app.html](files/src/app/app.html) there.
 
 Login and logout are plain links to the server routes — no client-side OIDC state to manage.
 

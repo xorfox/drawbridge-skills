@@ -17,6 +17,8 @@ The app runs in **SvelteKit SPA mode**: `adapter-static` with a fallback page an
 
 Tested stack: SvelteKit 3 (`sv create` minimal template, TypeScript, Svelte 5 runes) + `oidc-client-ts` 3.x.
 
+Files under `files/` beside this `SKILL.md` are the code this skill adds to the project. Copy each one to the path given instead of retyping it.
+
 ## Before you start
 
 You need two strings from an already-registered Drawbridge OIDC app:
@@ -74,95 +76,14 @@ VITE_OIDC_CLIENT_ID=app-my-spa
 ## Step 3 — The auth module
 
 `src/lib/auth.svelte.ts` — the whole wiring, in one runes module (the `.svelte.ts` suffix is what lets it hold `$state`):
-
-```ts
-import { UserManager, type User } from 'oidc-client-ts';
-
-const manager = new UserManager({
-	authority: import.meta.env.VITE_OIDC_ISSUER as string,
-	client_id: import.meta.env.VITE_OIDC_CLIENT_ID as string,
-	redirect_uri: window.location.origin,
-	post_logout_redirect_uri: window.location.origin,
-	scope: 'openid profile email',
-	response_type: 'code'
-	// silent renew is off: this is a login-only integration, a page refresh
-	// re-authenticates silently via the realm's SSO session
-});
-
-let user = $state<User | null>(null);
-let ready = $state(false);
-
-/** Called once on app startup. */
-export async function init() {
-	try {
-		if (location.search.includes('code=') && location.search.includes('state=')) {
-			// Returning from the IdP: redeem code+state, then scrub the code
-			// from the address bar (it is a one-time credential).
-			user = await manager.signinRedirectCallback();
-			history.replaceState({}, '', location.pathname);
-		} else {
-			user = await manager.getUser();
-		}
-	} catch (err) {
-		console.error('OIDC startup failed:', err);
-		user = null;
-	} finally {
-		ready = true;
-	}
-}
-
-export async function login() {
-	await manager.signinRedirect();
-}
-
-export async function logout() {
-	const idToken = user?.id_token;
-	user = null;
-	await manager.removeUser();
-	// End the realm SSO session too; the post-logout redirect target is the
-	// app root, which is the registered redirect URI (exact, no trailing slash).
-	if (idToken) {
-		await manager.signoutRedirect({ id_token_hint: idToken });
-	}
-}
-
-export const auth = {
-	get user() {
-		return user;
-	},
-	get ready() {
-		return ready;
-	}
-};
-```
+ Copy [files/src/lib/auth.svelte.ts](files/src/lib/auth.svelte.ts) there.
 
 PKCE (S256) is `oidc-client-ts`'s default for the code flow — nothing to configure, which is exactly what Drawbridge's public clients expect.
 
 ## Step 4 — The page
 
 `src/routes/+page.svelte`:
-
-```svelte
-<script lang="ts">
-	import { onMount } from 'svelte';
-	// The explicit .ts suffix keeps both TypeScript and the bundler happy
-	// resolving the runes module through the #lib subpath import.
-	import { auth, init, login, logout } from '#lib/auth.svelte.ts';
-
-	onMount(init);
-</script>
-
-{#if !auth.ready}
-	<p>Checking login state…</p>
-{:else if auth.user}
-	<p>Signed in as {auth.user.profile.email ?? auth.user.profile.sub}.
-		<button onclick={logout}>Log out</button></p>
-	<pre>{JSON.stringify(auth.user.profile, null, 2)}</pre>
-{:else}
-	<p>You are logged out.</p>
-	<button onclick={login}>Log in with Drawbridge</button>
-{/if}
-```
+ Copy [files/src/routes/+page.svelte](files/src/routes/+page.svelte) there.
 
 Adapt the markup to the app. Login and logout are the two module functions; claims come from `auth.user.profile` (`email`, `sub`, `exp` in unix seconds, and `groups` when the realm's groups scope is attached).
 
