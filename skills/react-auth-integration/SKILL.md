@@ -57,7 +57,7 @@ VITE_OIDC_CLIENT_ID=app-my-app
 `src/auth.ts`:
  Copy [files/src/auth.ts](files/src/auth.ts) there.
 
-The `redirect_uri` must match one of the client's registered redirect URIs **exactly** — scheme, host, port, and path. `http://localhost:5173` is Vite's default dev origin; if the project serves elsewhere (different port, or the CRA port 3000 case below), substitute the actual origin in both URI fields **and** make sure it is one of the registered redirect URIs.
+Both URIs are the origin the app is served from, and each must match one of the client's registered redirect URIs **exactly** — scheme, host, port, and path. `http://localhost:5173` is Vite's default dev origin; if the project serves elsewhere (a different port, or the CRA port 3000 case below), register that origin too.
 
 If the app should keep users logged in across refreshes for the token lifetime, add `automaticSilentRenew: true`. Leave it off for a login-only integration: a refresh then means logging in again, with no iframes or refresh tokens to reason about.
 
@@ -108,7 +108,7 @@ Then make it so, using the Drawbridge MCP server if it is connected:
 
 ## Going to production
 
-Add the production callback (e.g. `https://app.example.com`) to the client's redirect URIs — via `updateOidcClient` if you have the Drawbridge MCP server, or the Drawbridge dashboard (realm → Registered apps). The client ID does not change; make the URIs environment-driven in `auth.ts` (e.g. `${window.location.origin}`) so one build serves both environments.
+Add the production callback (e.g. `https://app.example.com`) to the client's redirect URIs — via `updateOidcClient` if you have the Drawbridge MCP server, or the Drawbridge dashboard (realm → Registered apps). The client ID does not change; `auth.ts` sends the origin the app is served from, so one build serves both environments.
 
 ## Adapting to another bundler (CRA, webpack, Parcel)
 
@@ -116,7 +116,7 @@ The OIDC code is identical — only environment-variable access and the dev orig
 
 - **Env vars:** `import.meta.env.VITE_OIDC_ISSUER` becomes `process.env.REACT_APP_OIDC_ISSUER` (CRA) or whatever your bundler's define mechanism provides (webpack `DefinePlugin`, Parcel `--env` prefixes). Keep the same two variables, prefixed appropriately, and never commit `.env.local`.
 - **Typing:** drop `src/vite-env.d.ts`; declare the two `process.env` fields yourself (or via `env.d.ts` with the CRA types).
-- **Dev origin:** CRA serves on `http://localhost:3000` by default — use that as `redirect_uri` and register it as one of the client's redirect URIs.
+- **Dev origin:** CRA serves on `http://localhost:3000` by default — register that origin as one of the client's redirect URIs.
 
 React Native is out of scope: it has no browser redirect flow and uses OS-level auth tabs instead.
 
