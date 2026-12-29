@@ -1,0 +1,29 @@
+name: Skill check
+
+# A skill is a folder: its SKILL.md and the files it hands to the project (scripts/check-skill-files.mjs).
+on:
+  pull_request:
+    paths:
+      - 'skills/**'
+      - 'scripts/check-skill-files.mjs'
+      - '.github/workflows/skill-check.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'skills/**'
+      - 'scripts/check-skill-files.mjs'
+      - '.github/workflows/skill-check.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - name: Check that each skill and its files agree
+        run: node scripts/check-skill-files.mjs

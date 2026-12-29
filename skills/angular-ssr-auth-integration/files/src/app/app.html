@@ -1,0 +1,13 @@
+<main>
+  <h1>My app</h1>
+  @if (me() === null) {
+    <p>Checking login state…</p>
+  } @else if (!me()!.authenticated) {
+    <p>You are logged out.</p>
+    <a href="/api/auth/login">Log in with Drawbridge</a>
+  } @else {
+    <p>Logged in. <a href="/api/auth/logout">Log out</a></p>
+    <h2>ID-token claims</h2>
+    <pre>{{ me()!.claims | json }}</pre>
+  }
+</main>

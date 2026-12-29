@@ -14,6 +14,8 @@ Why hand-rolled rather than a library: `@auth/sveltekit`, the official Auth.js i
 
 Tested stack: SvelteKit 3 (`sv create` minimal template, TypeScript, `adapter-node`) + `openid-client` 6.x. If the project is a client-rendered SPA (no server rendering), use the `svelte-spa-auth-integration` skill instead — that is a public client and a different registration.
 
+Files under `files/` beside this `SKILL.md` are the code this skill adds to the project. Copy each one to the path given instead of retyping it.
+
 ## Before you start
 
 You need the app's dev origin (default `http://localhost:5173` — the SvelteKit dev server's port) and a registered **confidential** Drawbridge OIDC app. Registration needs **two exact-match redirect URIs**, and each has one job:
@@ -49,18 +51,7 @@ adapter: adapter()
 ## Step 2 — Declare the environment
 
 SvelteKit 3 replaced `$env/dynamic/*` and `$env/static/*` with an explicit model. `src/env.ts` declares what the app reads; values import typed and server-only from `$app/env/private`:
-
-```ts
-import { defineEnvVars } from "@sveltejs/kit/env";
-
-export const variables = defineEnvVars({
-	OIDC_ISSUER: { schema: (v) => v, description: "Issuer URL including the realm" },
-	OIDC_CLIENT_ID: { schema: (v) => v, description: "Client ID from the Drawbridge registration" },
-	OIDC_CLIENT_SECRET: { schema: (v) => v, description: "One-time client secret from registration" },
-	SESSION_SECRET: { schema: (v) => v, description: "HMAC key for the signed session cookie" },
-	APP_URL: { schema: (v) => v ?? "http://localhost:5173", description: "Where this app is served" },
-});
-```
+ Copy [files/src/env.ts](files/src/env.ts) to `src/env.ts`.
 
 The `schema` functions matter: without one, **every variable must have a value at build time or `npm run build` fails with `env_invalid`**. `schema: (v) => v` marks a variable optional (build succeeds without credentials; the auth routes throw the actionable missing-config error at runtime), and `schema: (v) => v ?? "<default>"` provides a default.
 
@@ -77,244 +68,37 @@ APP_URL=http://localhost:5173
 ## Step 3 — The OIDC and session modules
 
 `src/lib/oidc.ts`:
-
-```ts
-import * as oidc from "openid-client";
-import { APP_URL, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, OIDC_ISSUER } from "$app/env/private";
-
-let server: oidc.Configuration | null = null;
-
-// Lazy discovery: a missing environment produces an actionable error on the
-// auth routes, not a boot-time crash.
-export async function getOidcServer(): Promise<oidc.Configuration> {
-	if (server) return server;
-	if (!OIDC_ISSUER || !OIDC_CLIENT_ID || !OIDC_CLIENT_SECRET) {
-		throw new Error("Missing OIDC_ISSUER, OIDC_CLIENT_ID, or OIDC_CLIENT_SECRET — see .env.example");
-	}
-	server = await oidc.discovery(new URL(OIDC_ISSUER), OIDC_CLIENT_ID, OIDC_CLIENT_SECRET);
-	return server;
-}
-
-/** Login landing: the registered redirect URI, exact. */
-export function redirectUri(): string {
-	return `${APP_URL.replace(/\/+$/, "")}/auth/callback`;
-}
-
-/** Post-logout landing: the bare registered origin, no trailing slash. */
-export function postLogoutUri(): string {
-	return APP_URL.replace(/\/+$/, "");
-}
-
-/**
- * Kit 3 blocks external redirects by default (open-redirect protection);
- * the auth routes redirect to the issuer, so this allowlist scopes the
- * permission to exactly the issuer's origin.
- */
-export function redirectAllowlist(): string[] {
-	if (!OIDC_ISSUER) throw new Error("Missing OIDC_ISSUER — see .env.example");
-	return [new URL(OIDC_ISSUER).origin];
-}
-```
+ Copy [files/src/lib/oidc.ts](files/src/lib/oidc.ts) there.
 
 `src/lib/session.ts` — a stateless session: claims + id_token in an HMAC-signed cookie. Swap for a server-side session store when you need central revocation or smaller cookies; a sample app does not.
-
-```ts
-import { createHmac, timingSafeEqual } from "node:crypto";
-import type { Cookies } from "@sveltejs/kit";
-import { SESSION_SECRET } from "$app/env/private";
-
-export interface SessionData {
-	claims: Record<string, unknown>;
-	idToken: string;
-	exp: number; // unix seconds
-}
-
-const COOKIE_NAME = "sveltekit-ssr-session";
-const MAX_AGE_SECONDS = 8 * 60 * 60;
-
-function sign(payload: string): string {
-	if (!SESSION_SECRET) throw new Error("Missing SESSION_SECRET — see .env.example");
-	return createHmac("sha256", SESSION_SECRET).update(payload).digest("base64url");
-}
-
-function encode(data: SessionData): string {
-	const payload = Buffer.from(JSON.stringify(data)).toString("base64url");
-	return `${payload}.${sign(payload)}`;
-}
-
-function decode(raw: string | undefined): SessionData | null {
-	if (!raw) return null;
-	const [payload, mac] = raw.split(".");
-	if (!payload || !mac) return null;
-	const expected = Buffer.from(sign(payload));
-	const given = Buffer.from(mac);
-	if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
-	try {
-		const data = JSON.parse(Buffer.from(payload, "base64url").toString()) as SessionData;
-		if (typeof data.exp !== "number" || data.exp * 1000 < Date.now()) return null;
-		return data;
-	} catch {
-		return null;
-	}
-}
-
-export function setSessionCookie(cookies: Cookies, claims: Record<string, unknown>, idToken: string) {
-	cookies.set(
-		COOKIE_NAME,
-		encode({ claims, idToken, exp: Math.floor(Date.now() / 1000) + MAX_AGE_SECONDS }),
-		{ path: "/", httpOnly: true, sameSite: "lax", maxAge: MAX_AGE_SECONDS }
-	);
-}
-
-export function readSessionCookie(cookies: Cookies): SessionData | null {
-	return decode(cookies.get(COOKIE_NAME));
-}
-
-export function clearSessionCookie(cookies: Cookies) {
-	cookies.delete(COOKIE_NAME, { path: "/" });
-}
-```
+ Copy [files/src/lib/session.ts](files/src/lib/session.ts) there.
 
 ## Step 4 — The hook and locals
 
 `src/app.d.ts`:
-
-```ts
-declare global {
-	namespace App {
-		interface Locals {
-			session: import("#lib/session.ts").SessionData | null;
-		}
-	}
-}
-export {};
-```
+ Copy [files/src/app.d.ts](files/src/app.d.ts) there.
 
 `src/hooks.server.ts` — parse the session cookie once per request. Note `Handle` now lives at `@sveltejs/kit/hooks`:
-
-```ts
-import type { Handle } from "@sveltejs/kit/hooks";
-import { readSessionCookie } from "#lib/session.ts";
-
-export const handle: Handle = async ({ event, resolve }) => {
-	event.locals.session = readSessionCookie(event.cookies);
-	return resolve(event);
-};
-```
+ Copy [files/src/hooks.server.ts](files/src/hooks.server.ts) there.
 
 And expose the claims to every page — `src/routes/+layout.server.ts`:
-
-```ts
-import type { LayoutServerLoad } from "./$types";
-
-export const load: LayoutServerLoad = async (event) => {
-	return { claims: event.locals.session?.claims ?? null };
-};
-```
+ Copy [files/src/routes/+layout.server.ts](files/src/routes/+layout.server.ts) there.
 
 ## Step 5 — The three auth routes
 
 `src/routes/auth/login/+server.ts`:
-
-```ts
-import { redirect } from "@sveltejs/kit";
-import * as oidc from "openid-client";
-import { getOidcServer, redirectAllowlist, redirectUri } from "#lib/oidc.ts";
-import type { RequestHandler } from "./$types";
-
-// PKCE (S256) is REQUIRED even for confidential clients on Drawbridge —
-// defense in depth — so the challenge is sent on every authorize call.
-export const GET: RequestHandler = async (event) => {
-	const server = await getOidcServer();
-	const verifier = oidc.randomPKCECodeVerifier();
-	const state = oidc.randomState();
-
-	event.cookies.set("oidc-tx", `${state}|${verifier}`, {
-		path: "/", httpOnly: true, sameSite: "lax", maxAge: 600
-	});
-
-	const challenge = await oidc.calculatePKCECodeChallenge(verifier); // async in v6
-	const url = oidc.buildAuthorizationUrl(server, {
-		redirect_uri: redirectUri(),
-		scope: "openid profile email",
-		state,
-		code_challenge: challenge,
-		code_challenge_method: "S256"
-	});
-	// external: allowlist — Kit 3 refuses external redirects otherwise
-	redirect(302, url.toString(), { external: redirectAllowlist() });
-};
-```
+ Copy [files/src/routes/auth/login/+server.ts](files/src/routes/auth/login/+server.ts) there.
 
 `src/routes/auth/callback/+server.ts` — the confidential-client moment: this is the only place the secret is presented.
-
-```ts
-import { redirect } from "@sveltejs/kit";
-import * as oidc from "openid-client";
-import { getOidcServer } from "#lib/oidc.ts";
-import { setSessionCookie } from "#lib/session.ts";
-import type { RequestHandler } from "./$types";
-
-export const GET: RequestHandler = async (event) => {
-	const tx = event.cookies.get("oidc-tx");
-	const [state, verifier] = tx?.split("|") ?? [];
-	if (!state || !verifier) redirect(302, "/");
-
-	const server = await getOidcServer();
-	const tokens = await oidc.authorizationCodeGrant(server, event.url, {
-		expectedState: state,
-		pkceCodeVerifier: verifier
-	});
-
-	event.cookies.delete("oidc-tx", { path: "/" });
-	setSessionCookie(event.cookies, tokens.claims() as Record<string, unknown>, tokens.id_token!);
-	redirect(302, "/");
-};
-```
+ Copy [files/src/routes/auth/callback/+server.ts](files/src/routes/auth/callback/+server.ts) there.
 
 `src/routes/auth/logout/+server.ts` — end the realm's SSO session, not just the local one:
-
-```ts
-import { redirect } from "@sveltejs/kit";
-import * as oidc from "openid-client";
-import { getOidcServer, postLogoutUri, redirectAllowlist } from "#lib/oidc.ts";
-import { clearSessionCookie } from "#lib/session.ts";
-import type { RequestHandler } from "./$types";
-
-export const GET: RequestHandler = async (event) => {
-	const idToken = event.locals.session?.idToken;
-	clearSessionCookie(event.cookies);
-
-	if (idToken) {
-		const server = await getOidcServer();
-		const url = oidc.buildEndSessionUrl(server, {
-			id_token_hint: idToken,
-			post_logout_redirect_uri: postLogoutUri() // bare origin, no trailing slash
-		});
-		redirect(302, url.toString(), { external: redirectAllowlist() });
-	}
-	redirect(302, "/");
-};
-```
+ Copy [files/src/routes/auth/logout/+server.ts](files/src/routes/auth/logout/+server.ts) there.
 
 ## Step 6 — The page
 
 `src/routes/+page.svelte` — the layout data carries the claims, so SSR renders the logged-in state in the first HTML response; login and logout are plain links to the auth routes:
-
-```svelte
-<script lang="ts">
-	let { data } = $props();
-</script>
-
-{#if data.claims}
-	<p>Signed in as {data.claims.email ?? data.claims.sub}.
-		<a href="/auth/logout">Log out</a></p>
-	<pre>{JSON.stringify(data.claims, null, 2)}</pre>
-{:else}
-	<p>You are logged out.</p>
-	<a href="/auth/login">Log in with Drawbridge</a>
-{/if}
-```
+ Copy [files/src/routes/+page.svelte](files/src/routes/+page.svelte) there.
 
 Adapt the markup to the app.
 
