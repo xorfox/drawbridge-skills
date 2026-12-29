@@ -25,7 +25,7 @@ Copy the issuer URL verbatim from the realm overview page rather than composing 
 
 A native app's redirect URI is not a web address. Take the app's bundle identifier, write it in lower case (Drawbridge refuses upper-case schemes), and add a path: bundle identifier `com.example.MyApp` gives `com.example.myapp:/callback`. It is exact-match, with no wildcards.
 
-If the Drawbridge MCP server is connected, everything can be done without the dashboard: **`listRealms`** returns each realm's `realmIssuerURL` (that is the issuer URL — copy it verbatim; if more than one realm comes back, ask the user which one this app serves rather than guessing on a write action), and registering with **`registerOidcClient`** (public is the default client type — no `clientType` argument needed) with the scheme URI among its redirect URIs returns `issuerUrl` and `keycloakClientId` directly in the response. Otherwise the user registers an app in the Drawbridge dashboard (realm → Registered apps) as a public app with that redirect URI, and hands you the strings. A website and its native app can share one registered app: add the site's `https` redirect URIs to the same client.
+If the Drawbridge MCP server is connected, everything can be done without the dashboard: **`listRealms`** returns each realm's `realmIssuerURL` (that is the issuer URL — copy it verbatim; if more than one realm comes back, ask the user which one this app serves rather than guessing on a write action), and registering with **`registerOidcClient`** (public is the default client type — no `clientType` argument needed) with the scheme URI among its redirect URIs returns `issuerUrl` and the client ID directly in the response. Otherwise the user registers an app in the Drawbridge dashboard (realm → Registered apps) as a public app with that redirect URI, and hands you the strings. A website and its native app can share one registered app: add the site's `https` redirect URIs to the same client.
 
 ## Collect these inputs
 
@@ -143,7 +143,7 @@ Once every step passes, ask the user the question from "Collect these inputs" ab
 
 ## How long users stay signed in
 
-The lifetimes below are realm defaults. The realm's owner can change them in the Keycloak console.
+The lifetimes below are the realm's defaults.
 
 | What the app asks for | How long the user stays signed in | What ends it |
 | --- | --- | --- |
@@ -223,7 +223,7 @@ private static func note(for enrollment: PasskeyEnrollment) -> String? {
 
 Passkeys are off on every realm until the realm's owner turns them on. The owner does that in Drawbridge, on the realm's page: the **Passkeys** card, switch **Allow passkeys** on. If the Drawbridge MCP server is connected, an agent can do it with **`setRealmPasskeys`** (`realmName`, `enabled: true`). It is a HIGH-risk tool: the call raises a pending action, the change happens only after the owner approves it, and it needs the `sign-in:write` scope. Confirm with **`getRealmEmailConfig`** that `passkeysEnabled` is true before you rely on it. The app itself cannot turn passkeys on.
 
-Until the owner does, the login page offers no passkey. `.unavailable` is a different case: the realm does not let users create a passkey at all, which is a separate setting in Keycloak that Drawbridge does not manage. The iOS simulator holds no passkey, so test on a real device.
+Until the owner does, the login page offers no passkey. `.unavailable` is a different case and a rare one: the realm does not let users create a passkey at all. The iOS simulator holds no passkey, so test on a real device.
 
 ## Email verification and password reset
 
@@ -266,7 +266,7 @@ The redirect URI does not change between environments: it names the app, not a s
 | A second app window opens on macOS during email verification | The scene uses `WindowGroup`. Switch to `Window`, or ignore the callback in `onOpenURL`. |
 | The user cancelled a sign-in, and the next sign-in skips the login form | The cancelled attempt left a session in the shared browser. It is the one-tap sign-in described under "Shared or private browser session"; use an ephemeral session if the app must always ask. |
 | The login page offers no passkey | Passkeys are off for the realm. The owner turns them on in Drawbridge (realm page → Passkeys → Allow passkeys), or an agent calls `setRealmPasskeys` and the owner approves. |
-| Enrollment returns `.unavailable` | The realm does not let users create a passkey. The owner re-enables **Webauthn Register Passwordless** under Authentication → Required actions in the Keycloak console. |
+| Enrollment returns `.unavailable` | The realm does not let users create a passkey. That is on for every realm by default, so the realm's sign-in settings were changed outside Drawbridge and the realm's owner has to turn it back on. |
 | No passkey is offered in the iOS simulator | The simulator holds no passkey. It can only offer the QR code flow for a passkey on another device. Test on a real device. |
 | Xcode's console shows `RBSServiceErrorDomain … "Client not entitled"` at sign-in | Harmless noise from iOS. It appears when running on a device with a Personal Team, and does not affect sign-in. |
 
