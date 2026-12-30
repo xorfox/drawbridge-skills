@@ -104,10 +104,10 @@ Adapt the markup to the app.
 
 ## Step 7 — Verify
 
-**Verify yourself before reporting done:**
+**Verify yourself before reporting done.** These checks need the real strings. If the app is not registered yet, wire everything with placeholder values first and come back here once it is.
 
 1. `npm run check` and `npm run build` both pass. A build failure of `env_invalid` means a `defineEnvVars` entry is missing its optional/default `schema` (Step 2).
-2. Boot the built server **with** credentials (`PORT=4000 node --env-file=.env build/index.js`) and verify the happy path headlessly: `/` returns 200 logged-out, and `/auth/login` returns a **302 whose `Location` header** points at the issuer and carries the right `client_id`, `redirect_uri` (`.../auth/callback`), and `code_challenge_method=S256`. This catches a typo'd `.env` or a mis-registered client before the user ever opens a browser. (Without credentials, `/auth/login` instead 500s with the actionable missing-config message.)
+2. Boot the built server **with** credentials (`PORT=4000 node --env-file=.env build/index.js`) and verify the happy path headlessly: `/` returns 200 logged-out, and `/auth/login` returns a **302 whose `Location` header** points at the issuer and carries the right `client_id`, `redirect_uri` (`.../auth/callback`), and `code_challenge_method=S256`. This catches a typo'd `.env` or a mis-registered client before the user ever opens a browser. (Without credentials, `/auth/login` instead 500s with a generic error page; the actionable missing-config message is in the server's terminal.)
 3. Probe the issuer from Node: `node -e "fetch('<issuer URL>/.well-known/openid-configuration').then(r => console.log(r.status))"` and expect 200 — proves the issuer resolves and Node trusts its certificate. Only if it fails with a certificate error (common for local `*.localhost` issuers): export `NODE_EXTRA_CA_CERTS=$(mkcert -CAROOT)/rootCA.pem` before starting the dev server. Browser trust alone is not enough; the token exchange happens in Node.
 4. The login round-trip only works when the dev server is actually serving on the port the registered URIs name (5173 by default).
 
@@ -130,6 +130,8 @@ By default only the realm admin has an account. Ask the user how other people sh
 Add the production URIs to the client — `https://app.example.com/auth/callback` and `https://app.example.com` (both, exact, no trailing slash on the origin) — via `updateOidcClient` (MCP) or the dashboard. The client ID and secret do not change; set the production `APP_URL` in the server environment (`adapter-node` reads the environment at runtime — pass a `.env` file via `node --env-file` or your platform's env mechanism).
 
 If the secret ever needs rotating: `rotateOidcClientSecret` from an interactive MCP session or the key icon in the dashboard returns a new one-time secret — put it in `.env` and restart. Rotation invalidates the old secret immediately, so deploy the new one right away; the realm SSO session survives, users do not re-authenticate.
+
+Set `ORIGIN` to the production origin (`https://app.example.com`) in the server's environment, and `PROTOCOL_HEADER=x-forwarded-proto` behind a proxy. `adapter-node` otherwise treats the app as served over https and marks its cookies `Secure`, which a browser refuses over plain http on any host other than localhost.
 
 ## Troubleshooting
 

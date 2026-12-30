@@ -63,25 +63,23 @@ If the app should keep users logged in across refreshes for the token lifetime, 
 
 ## Step 4 — Wrap the app in the AuthProvider
 
-`src/main.tsx`:
- Copy [files/src/main.tsx](files/src/main.tsx) there.
+`src/main.tsx` replaces the scaffold's file: copy [files/src/main.tsx](files/src/main.tsx) there, keeping the app's own imports, such as `index.css`.
 
 `react-oidc-context` handles the OIDC callback automatically: when the provider is redirected back with a code, it completes the token exchange before rendering.
 
 ## Step 5 — Use the auth state
 
-`src/App.tsx` (minimal pattern — adapt the UI to the app):
- Copy [files/src/App.tsx](files/src/App.tsx) there.
+`src/App.tsx` (minimal pattern — adapt the UI to the app) replaces the scaffold's file: copy [files/src/App.tsx](files/src/App.tsx) there, keeping the app's own imports.
 
 Useful state on `auth.user`: `profile` (ID-token claims — email, name, groups), `access_token` (for calling your backend APIs), `expires_at` (unix seconds).
 
 ## Step 6 — Verify
 
-**Verify yourself before reporting done:**
+**Verify yourself before reporting done.** These checks need the real strings. If the app is not registered yet, wire everything with placeholder values first and come back here once it is.
 
-1. Start the dev server and confirm it boots with no compile or type errors.
+1. Run `npm run build` — it type-checks and bundles, which the dev server does not. It must pass.
 2. Fetch `<issuer URL>/.well-known/openid-configuration` and confirm it returns JSON — this proves the issuer resolves and is reachable from this machine. A failure here means a wrong or unreachable issuer; fix that before anything else.
-3. Grep the running build's output (or the browser console on load) for the env vars actually being injected — the two most common silent failures are an `.env.local` that isn't loaded and a variable name typo.
+3. Start the dev server and confirm it boots with no error overlay. Then confirm the env values are injected: `curl -s http://localhost:5173/src/auth.ts | grep -o 'VITE_OIDC_[A-Z_]*": "[^"]*"'` shows both values. Vite inlines the values rather than the variable names, so there is nothing to grep for in a built bundle. The two most common silent failures are an `.env.local` that isn't loaded and a variable name typo.
 
 **Then hand this checklist to the user** — the login round-trip needs their browser:
 

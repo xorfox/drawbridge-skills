@@ -1,0 +1,7 @@
+@if (authenticated().isAuthenticated) {
+  <p>Signed in as {{ profile()?.['email'] }}</p>
+  <button type="button" (click)="logout()">Log out</button>
+} @else {
+  <p>You are logged out.</p>
+  <button type="button" (click)="login()">Log in with Drawbridge</button>
+}

@@ -49,7 +49,7 @@ npm install next-auth@beta
 
 ## Step 2 — Environment configuration (server-side only)
 
-Next.js loads `.env.local` automatically. Verify `.gitignore` covers it (scaffolded projects include it; create a `.gitignore` with a `.env.local` entry if the project has none). Commit a `.env.example` with empty values instead:
+Next.js loads `.env.local` automatically. Verify `.gitignore` covers it (scaffolded projects include it; create a `.gitignore` with a `.env.local` entry if the project has none). Commit a `.env.example` with empty values instead. The scaffold's `.gitignore` also ignores that file through `.env*`, so add a `!.env.example` line below it:
 
 ```
 AUTH_KEYCLOAK_ISSUER=https://sso.drawbridge.xorfox.sh/realms/<realm-name>
@@ -74,21 +74,21 @@ The three `AUTH_KEYCLOAK_*` names are Auth.js conventions — with them set, the
 A server component reading `auth()`; login is a server action calling `signIn`. `app/page.tsx`:
  Copy [files/app/page.tsx](files/app/page.tsx) there.
 
-Adapt the markup to the app. The important parts: `export const instant = false` (see the troubleshooting table for what happens with the older `export const dynamic`), and `signIn("keycloak")` inside a server action — no client-side OIDC state to manage.
+Adapt the markup to the app. The important parts: `export const instant = false` (see the troubleshooting table for what happens with the older `export const dynamic`), `await connection()` before `auth()`, so the session is read on a real request rather than in a prerender pass, and `signIn("keycloak")` inside a server action — no client-side OIDC state to manage.
 
 ## Step 5 — Federated logout
 
 `signOut()` only destroys the local Auth.js session — a well-known Keycloak gap: the realm's SSO session survives, and the next login is silently signed in. End it properly with a small route. `app/api/auth/federated-logout/route.ts`:
  Copy [files/app/api/auth/federated-logout/route.ts](files/app/api/auth/federated-logout/route.ts) there.
 
-Point the app's Log out link at `/api/auth/federated-logout` (a plain link — it redirects the page).
+Point the app's Log out link at `/api/auth/federated-logout` (a plain link — it redirects the page). Keep it a plain `<a>` rather than `<Link>`: a prefetched link would run the logout route. The page carries an `eslint-disable` comment for the stock scaffold's lint rule that wants `<Link>`.
 
 ## Step 6 — Verify
 
-**Verify yourself before reporting done:**
+**Verify yourself before reporting done.** These checks need the real strings. If the app is not registered yet, wire everything with placeholder values first and come back here once it is.
 
 1. `npm run build` passes. A prerender failure on the session page means the `export const instant = false` line is missing (Step 4).
-2. The built server boots and `/` returns 200; `/api/auth/providers` returns the keycloak provider JSON once `.env.local` is filled. Without env it 500s with `InvalidEndpoints: missing both issuer and authorization` — that is the actionable missing-config signal, not a wiring bug.
+2. The built server boots and `/` returns 200; `/api/auth/providers` returns the keycloak provider JSON once `.env.local` is filled. Without `AUTH_SECRET` it 500s with `MissingSecret`; with `AUTH_SECRET` set but no issuer, it 500s with `InvalidEndpoints: missing both issuer and authorization`. Both are actionable missing-config signals, not wiring bugs.
 3. Probe the issuer from Node: `node -e "fetch('<issuer URL>/.well-known/openid-configuration').then(r => console.log(r.status))"` and expect 200 — this proves both that the issuer resolves and that Node trusts its certificate. Only if it fails with a certificate error (common for local `*.localhost` issuers whose CA lives in a browser or system store Node does not consult — whether it does depends on Node version and platform): export `NODE_EXTRA_CA_CERTS=$(mkcert -CAROOT)/rootCA.pem` before starting the dev server. Browser trust alone is not enough; the token exchange happens in Node.
 4. The login round-trip only works when the dev server is actually serving on the port the registered URIs name (3000 by default).
 
@@ -119,6 +119,7 @@ If the secret ever needs rotating: `rotateOidcClientSecret` from an interactive 
 | `InvalidEndpoints: Provider "keycloak" is missing both issuer and authorization endpoint config` | `AUTH_KEYCLOAK_ISSUER` is not set (or `.env.local` was created after the server started — restart). The issuer must include the realm and no trailing slash. |
 | Every request fails with `UntrustedHost` | Missing `trustHost: true` in the config (Step 3) — required for anything self-hosted. |
 | Build fails: prerender error on the session page | The page renders `auth()` during a static prerender. Add `export const instant = false` (Step 4). |
+| Every request to `/` logs `Next.js encountered the unstable value crypto.getRandomValues() while prerendering`, though the page renders | The page calls `auth()` during a runtime prerender pass. `await connection()` before `auth()` clears it (Step 4); `instant = false` alone does not. |
 | Build fails: `Route segment config "dynamic" is not compatible with nextConfig.cacheComponents` | The project uses the older `export const dynamic = "force-dynamic"`. On Next 16 with cacheComponents, replace it with `export const instant = false`. |
 | Login works; logout shows "invalid redirect uri" at the realm | `post_logout_redirect_uri` does not exactly match a registered URI: a trailing slash (`http://localhost:3000/` — send the bare origin), or the bare origin was never registered (Keycloak does not derive it from the callback path — both URIs from "Before you start" must be registered). |
 | After logout, the next login signs in without a prompt | The local session ended but the realm SSO session did not — a plain `signOut()` was called instead of the federated-logout route (Step 5). |

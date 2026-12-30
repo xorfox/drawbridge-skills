@@ -88,7 +88,7 @@ Login and logout are plain links to the server routes — no client-side OIDC st
 
 ## Step 6 — Verify
 
-**Verify yourself before reporting done:**
+**Verify yourself before reporting done.** These checks need the real strings. If the app is not registered yet, wire everything with placeholder values first and come back here once it is.
 
 1. `ng build` passes. If it fails inside "extracting routes", something in `src/server.ts` runs at import time (top-level discovery, `process.exit`) — make it lazy (Step 3).
 2. The built server boots and `/` returns 200; `/api/me` returns 401. Any free port works for this smoke test (`PORT=4100 node dist/<app>/server/server.mjs`) — the port only matters for login (item 4).
@@ -128,6 +128,7 @@ If the secret ever needs rotating: `rotateOidcClientSecret` from an interactive 
 | `error: invalid_request` / PKCE-required from the authorization endpoint | The authorize request is missing the code challenge — Drawbridge enforces PKCE S256 on confidential clients too. Build it as in Step 3 (and remember `calculatePKCECodeChallenge` is async in openid-client v6). |
 | Signed in, but `/api/me` says 401 after a restart | The session cookie was signed with a boot-time random `SESSION_SECRET`. Set a stable `SESSION_SECRET` in `.env`. |
 | Login signs in without prompting after logout | The realm SSO session outlived the app logout — the end-session call failed (see the invalid-redirect-uri row). The next logout that succeeds clears it. |
+| Clicking log in returns a 500 with no detail, and the server log shows `fetch failed` (`ENOTFOUND` or `ECONNREFUSED`) | The issuer URL is wrong, or its host is unreachable from the server. It ends with the realm name and has no trailing slash. Fetch `<issuer URL>/.well-known/openid-configuration` from the server and expect JSON. |
 
 ## Out of scope
 
