@@ -89,7 +89,7 @@ Adapt the markup to the app. Login and logout are the two module functions; clai
 
 ## Step 5 — Verify
 
-**Verify yourself before reporting done:**
+**Verify yourself before reporting done.** These checks need the real strings. If the app is not registered yet, wire everything with placeholder values first and come back here once it is.
 
 1. `npm run check` and `npm run build` both pass. The build writes a static site into `build/`.
 2. Fetch `<issuer URL>/.well-known/openid-configuration` and confirm it returns JSON — proves the issuer resolves and is reachable from this machine. A failure means a wrong or unreachable issuer; fix that before anything else.

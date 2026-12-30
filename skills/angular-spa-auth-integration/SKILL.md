@@ -48,12 +48,11 @@ The issuer and client ID live in `src/environments/` files, swapped by build-tim
 `src/environments/environment.development.ts` (used by `ng serve`):
  Copy [files/src/environments/environment.development.ts](files/src/environments/environment.development.ts) there.
 
-The redirect URIs are derived from `window.location.origin` (Step 3), so the environment files carry only these two strings.
+In both files, set `oidcIssuer` and `oidcClientId` to the issuer URL and client ID from "Before you start", in place of the placeholders. The redirect URIs are derived from `window.location.origin` (Step 3), so the environment files carry only these two strings.
 
 ## Step 3 — Provide the auth config
 
-`src/app/app.config.ts`:
- Copy [files/src/app/app.config.step-3.ts](files/src/app/app.config.step-3.ts) there.
+`src/app/app.config.ts`: copy [files/src/app/app.config.ts](files/src/app/app.config.ts) there. It already includes the startup check that Step 4 explains.
 
 Three details that matter:
 
@@ -65,11 +64,11 @@ Three details that matter:
 
 The sign-in callback (code + state in the URL) must be exchanged before the first component renders. The library advertises `withAppInitializerAuthCheck()` for this — **do not use it**. It wires `checkAuthMultiple()` straight into Angular's `APP_INITIALIZER`; when the callback fails to validate (see the troubleshooting table — a login completed in another tab is enough), the initializer rejects and **Angular aborts bootstrap: a permanently blank page**. The failure path is unreachable, so no route or error UI you build ever runs.
 
-Instead, run the same check in an initializer that swallows the failure so the app boots signed-out. The complete `src/app/app.config.ts` (this replaces the Step 3 version — the initializer is a sibling of `provideAuth`, not nested in it): copy [files/src/app/app.config.ts](files/src/app/app.config.ts) over it.
+Instead, run the same check in an initializer that swallows the failure so the app boots signed-out. `src/app/app.config.ts` already does: its `provideAppInitializer(...)` is a sibling of `provideAuth`, not nested in it. Leave it as it is.
 
 ## Step 5 — Use the auth state
 
-`src/app/app.ts` holds a minimal component. Start from [files/src/app/app.ts](files/src/app/app.ts): the class is complete, but its `@Component({...})` is a placeholder — keep the project's own selector, template and imports, and adapt the UI to the app.
+`src/app/app.ts` and `src/app/app.html` are a minimal component and template. Copy [files/src/app/app.ts](files/src/app/app.ts) and [files/src/app/app.html](files/src/app/app.html) there, replacing the scaffold's: its template binds a `title` the component no longer has, so the build fails unless it goes. In an app with its own root component, keep that component's selector, styles and imports, and adapt the UI to the app.
 
 In a template: `@if (authenticated().isAuthenticated) { ... }`, then read claims from `profile()` (`profile()?.['email']`, `profile()?.['groups']`, `profile()?.['exp']` for token expiry in unix seconds).
 
@@ -92,9 +91,9 @@ export const routes: Routes = [
 
 ## Step 7 — Verify
 
-**Verify yourself before reporting done:**
+**Verify yourself before reporting done.** These checks need the real strings. If the app is not registered yet, wire everything with placeholder values first and come back here once it is.
 
-1. Run `ng build` — it must pass with no compile or template type errors.
+1. Run `ng build` and `ng build --configuration development` — both must pass with no compile or template type errors. Only the second compiles `environment.development.ts`.
 2. Start `ng serve` and confirm it boots serving on the expected port.
 3. Fetch `<issuer URL>/.well-known/openid-configuration` and confirm it returns JSON — this proves the issuer resolves and is reachable from this machine. A failure here means a wrong or unreachable issuer; fix that before anything else.
 4. Confirm the dev server is on the port you registered as a redirect URI (4200 by default). A silently different port guarantees an "invalid redirect uri" later.

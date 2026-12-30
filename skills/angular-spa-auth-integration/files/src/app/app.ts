@@ -1,7 +1,10 @@
 import { Component, computed, inject } from '@angular/core';
 import { OidcSecurityService } from 'angular-auth-oidc-client';
 
-@Component({ /* selector, template, ... */ })
+@Component({
+  selector: 'app-root',
+  templateUrl: './app.html',
+})
 export class App {
   private readonly oidc = inject(OidcSecurityService);
 
