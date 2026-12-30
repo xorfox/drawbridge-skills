@@ -9,7 +9,7 @@ Wire a Swift app to authenticate users against a Drawbridge realm using OpenID C
 
 Tested stack: Swift 5 language mode, SwiftUI, iOS 16 and later, macOS 13 and later, including a Mac with App Sandbox on and a real iPhone.
 
-Files under `files/` beside this `SKILL.md` are the code this skill adds to the project. Copy each one to the path given instead of retyping it.
+Files under `files/` beside this `SKILL.md` are the code this skill adds to the project. Copy each one instead of retyping it: into `Sources` in a project made from `project.yml`, or added to every target that signs in, in an existing project.
 
 If the project is not Swift (React Native, Flutter) or targets Android, stop and tell the user this skill covers Swift apps on Apple platforms only. The auth class in Step 3 works unchanged in a UIKit or AppKit app; only Step 4's view is SwiftUI.
 
@@ -80,11 +80,11 @@ An iOS target needs nothing beyond the URL type.
 
 ## Step 2 — Configuration
 
-`DrawbridgeConfig.swift`, with the three strings from the registration in place of its placeholders: copy [files/DrawbridgeConfig.swift](files/DrawbridgeConfig.swift) there.
+`DrawbridgeConfig.swift`, with the three strings from the registration in place of its placeholders: copy [files/DrawbridgeConfig.swift](files/DrawbridgeConfig.swift) into the project.
 
 ## Step 3 — The auth manager
 
-`DrawbridgeAuth.swift`: copy [files/DrawbridgeAuth.swift](files/DrawbridgeAuth.swift) there rather than retyping it. It is the part of the skill where a transcription error is most likely.
+`DrawbridgeAuth.swift`: copy [files/DrawbridgeAuth.swift](files/DrawbridgeAuth.swift) into the project rather than retyping it. It is the part of the skill where a transcription error is most likely.
 
 What this gives the app:
 
@@ -97,7 +97,7 @@ What this gives the app:
 
 ## Step 4 — The view
 
-`ContentView.swift`. Adapt the UI to the app; keep the three calls as they are. Copy [files/ContentView.swift](files/ContentView.swift) there.
+`ContentView.swift`. Adapt the UI to the app; keep the three calls as they are. Copy [files/ContentView.swift](files/ContentView.swift) into the project.
 
 A project created from the `project.yml` above has no entry point yet. Add `MyApp.swift` to `Sources`, once for both targets: copy [files/MyApp.swift](files/MyApp.swift) into it.
 
@@ -107,7 +107,7 @@ Replace an existing app's root view with this one, or wire the three calls (`sig
 
 ## Step 5 — Verify
 
-**Verify yourself before reporting done:**
+**Verify yourself before reporting done.** These checks need the real strings. If the app is not registered yet, wire everything with placeholder values first and come back here once it is.
 
 1. Fetch `<issuer URL>/.well-known/openid-configuration` and confirm it returns JSON — this proves the issuer resolves and is reachable. A failure here means a wrong or unreachable issuer; fix that before anything else.
 2. Confirm Drawbridge accepts the redirect URI, before anyone opens Xcode. Replace the angle-bracket placeholders, with the redirect URI URL-encoded:
@@ -116,7 +116,7 @@ Replace an existing app's root view with this one, or wire the three calls (`sig
    curl -s -o /dev/null -w '%{http_code}\n' "<issuer URL>/protocol/openid-connect/auth?client_id=<client ID>&redirect_uri=<redirect URI>&response_type=code&scope=openid&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256"
    ```
 
-   `200` means the login page was served and the redirect URI is accepted. `400` means it was refused: either it is not registered for this client, or this Drawbridge does not accept native redirect URIs. Compare the URI character for character, and check its scheme is lower case.
+   `200` means the login page was served and the redirect URI is accepted. `400` means it was refused: it is not registered for this client. Compare the URI character for character, and check its scheme is lower case.
 3. Compare the three strings in `AppAuth` with the registration.
 4. Build each target the integration goes into (in Xcode, or `xcodebuild -scheme <scheme> build`). That needs a Mac with Xcode: if you are not on one, hand the build to the user before going further.
 
@@ -255,6 +255,7 @@ The redirect URI does not change between environments: it names the app, not a s
 | Symptom | Cause and fix |
 | --- | --- |
 | Redirected to login, then an "invalid redirect uri" error | The `redirectURI` does not exactly match a registered one. Compare character for character, and check the scheme is lower case. |
+| Sign-in fails with "The issuer URL did not return an OpenID Connect discovery document" | The issuer URL is wrong or unreachable. It ends with the realm name and has no trailing slash. Fetch `<issuer URL>/.well-known/openid-configuration` and expect JSON. |
 | The login page opens, the user signs in, and the app stays signed out | The callback's scheme does not match `callbackScheme`. It is the text before the first colon of the registered redirect URI. |
 | Crash at sign-in: "Cannot start ASWebAuthenticationSession without providing presentation context" | `presentationContextProvider` is not set, or the `presentationAnchor` method is missing. It is required on iOS as well as macOS. |
 | The app freezes when the sign-in window opens (macOS) | `presentationAnchor` called `DispatchQueue.main.sync`. It already runs on the main thread: keep `MainActor.assumeIsolated`. |
