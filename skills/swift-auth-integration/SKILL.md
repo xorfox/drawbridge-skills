@@ -221,7 +221,7 @@ private static func note(for enrollment: PasskeyEnrollment) -> String? {
 }
 ```
 
-Passkeys are off on every realm until the realm's owner turns them on. The owner does that in Drawbridge, on the realm's page: the **Passkeys** card, switch **Allow passkeys** on. If the Drawbridge MCP server is connected, an agent can do it with **`setRealmPasskeys`** (`realmName`, `enabled: true`). It is a HIGH-risk tool: the call raises a pending action, the change happens only after the owner approves it, and it needs the `sign-in:write` scope. Confirm with **`getRealmEmailConfig`** that `passkeysEnabled` is true before you rely on it. The app itself cannot turn passkeys on.
+Passkeys are off on every realm until the realm's owner turns them on. The owner does that in Drawbridge, on the realm's page: the **Passkeys** card, switch **Allow passkeys** on. If the Drawbridge MCP server is connected, an agent can do it with **`setRealmPasskeys`** (`realmName`, `enabled: true`). It is a HIGH-risk tool: the call raises a pending action, the change happens only after the owner approves it, and it needs the `sign-in:write` scope. Confirm with **`getRealmPasskeys`** (`realmName`, scope `sign-in:read`) that `passkeysEnabled` is true before you rely on it. The app itself cannot turn passkeys on.
 
 Until the owner does, the login page offers no passkey. `.unavailable` is a different case and a rare one: the realm does not let users create a passkey at all. The iOS simulator holds no passkey, so test on a real device.
 
