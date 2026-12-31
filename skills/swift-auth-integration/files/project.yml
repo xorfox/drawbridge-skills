@@ -1,0 +1,39 @@
+name: MyApp
+options:
+  deploymentTarget:
+    iOS: "16.0"
+    macOS: "13.0"
+targets:
+  MyApp:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    info:
+      path: iOS/Info.plist
+      properties:
+        CFBundleDisplayName: MyApp
+        UILaunchScreen: {}
+        CFBundleURLTypes:
+          - CFBundleURLName: com.example.myapp
+            CFBundleURLSchemes: [com.example.myapp]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.myapp
+        SWIFT_VERSION: "5.0"
+  MyAppMac:
+    type: application
+    platform: macOS
+    sources: [Sources]
+    info:
+      path: macOS/Info.plist
+      properties:
+        CFBundleDisplayName: MyApp
+        CFBundleURLTypes:
+          - CFBundleURLName: com.example.myapp
+            CFBundleURLSchemes: [com.example.myapp]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.myapp
+        SWIFT_VERSION: "5.0"
+        ENABLE_APP_SANDBOX: YES
+        ENABLE_OUTGOING_NETWORK_CONNECTIONS: YES
